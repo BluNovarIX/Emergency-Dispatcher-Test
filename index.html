@@ -813,11 +813,11 @@ if(S.build){const bt=S.build==="hospital"?"Hospital":(T[S.build]?.n||"Building")
 let h;
 if(S.tab==="m")h=S.ms.length?`<p class="mute">Tap a call to dispatch units.</p>`+[...S.ms].sort((a,b)=>a.ttl-b.ttl).map(m=>`<button type="button" class="row call-row" data-m="${m.id}" aria-label="Open call: ${m.title}"><b>${m.title}</b><span class="mute" data-cd="${m.id}"></span><span class="cs">${NK(m).map(k=>`<span class="chip ${U[k].s}">${menuIcon(k)} ${asgN(m,k)}/${m.need[k]}</span>`).join("")}</span></button>`).join(""):`<p class="mute">No active calls. Stay ready.</p>`;
 else if(S.tab==="v"){
- const kinds=UK.filter(k=>S.st.some(st=>st.type===U[k].s&&U[k].l<=st.lv&&(k!=="van"||(st.facilities||[]).includes("Custody suite"))));
+ const kinds=UK.filter(k=>S.st.some(st=>st.type===U[k].s&&U[k].l<=st.lv));
  const current=S.unitFilter==="all"?null:S.unitFilter;
  const tabs=`<div class="unit-tabs"><button class="${!current?"on":""}" data-unit-tab="all">▦ All</button>${kinds.map(k=>`<button class="${current===k?"on":""}" data-unit-tab="${k}"><span class="unit-ico">${menuIcon(k)}</span><span>${U[k].code}</span></button>`).join("")}</div>`;
  const cards=S.st.map(st=>{
-  const available=UK.filter(k=>U[k].s===st.type&&U[k].l<=st.lv&&(!current||current===k)&&(k!=="van"||(st.facilities||[]).includes("Custody suite")));
+  const available=UK.filter(k=>U[k].s===st.type&&U[k].l<=st.lv&&(!current||current===k));
   const vehicles=S.vh.filter(v=>v.sid===st.id&&(!current||v.kind===current));
   if(current&&!available.length&&!vehicles.length)return "";
   return `<section class="unit-station ${st.type}"><div class="unit-station-head"><b>${st.name}</b><span class="mute">${vehicles.length} unit${vehicles.length===1?"":"s"}</span></div>${vehicles.map(v=>`<div class="unit-card"><span class="unit-ico">${menuIcon(v.kind)}</span><span class="unit-info"><b>${v.name}</b><small>${U[v.kind].code} · ${{idle:"At station",out:"En route",scene:"On scene",back:"Returning"}[v.status]}</small></span></div>`).join("")||`<p class="mute">No units of this type at this station.</p>`}${available.length?`<div class="unit-buy">${available.map(k=>`<button data-v="${st.id}:${k}" ${S.score<(U[k].rep||0)||!canStationBuy(st,k)||S.cr<U[k].c?"disabled":""}>${menuIcon(k)} ${S.score<(U[k].rep||0)?"Unlock at "+U[k].rep+" REP":"Add "+U[k].code+" · "+fm(U[k].c)}</button>`).join("")}</div>`:""}</section>`;
