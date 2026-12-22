@@ -152,6 +152,7 @@
 #md .facility-detail button,#md .facility-panel>[data-back-station],#md .facility-panel>[data-back-hospital]{width:100%;white-space:normal}
 @media(max-width:700px){#md .facility-panel{width:min(250px,calc(100vw - 18px));max-width:250px;padding:8px}#md .facility-list{max-height:30dvh}}
 
+.tutorial-panel h3{margin:2px 0 5px;font-size:15px}.tutorial-actions{display:flex;gap:7px;justify-content:space-between}.tutorial-actions button{flex:1;min-width:0;white-space:normal}
 </style>
 <style>
 :root{--bg:#e8ecf1;--panel:#f8f9fb;--ink:#17202e;--mute:#667388;--line:#d3d9e2;--fire:#d93a2b;--police:#2563d6;--ems:#12935f;--warn:#e9a117;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -884,6 +885,8 @@ else if(d.facilities){openStationFacilities(+d.facilities)}
 else if(d.facilitySelect){const [id,encoded]=d.facilitySelect.split(":");openStationFacilities(id,decodeURIComponent(encoded||""))}
 else if(d.facilityBuy){const [id,encoded]=d.facilityBuy.split(":");const st=S.st.find(x=>x.id==id),name=decodeURIComponent(encoded||"");if(st&&st.lv>=2&&S.cr>=SPECIAL_EXPANSION_COST&&!(st.facilities||[]).includes(name)){const allowed=[...(UPGRADE_CHOICES[st.type]?.[2]||[]),...(UPGRADE_CHOICES[st.type]?.[3]||[])].some(x=>x.name===name&&name!=="Custody suite")||(st.type==="fire"&&name==="Ambulance parking bay");if(allowed){S.cr-=SPECIAL_EXPANSION_COST;st.facilities=st.facilities||[];st.facilities.push(name);toast(name+" expansion installed");render();openStationFacilities(st.id,name)}}}
 else if(d.backStation){openStationMenu(+d.backStation)}
+else if(d.tutorialSkip!==undefined){closeTutorial()}
+else if(d.tutorialNext!==undefined){if(tutorialIndex>=TUTORIAL_STEPS.length-1)closeTutorial();else showTutorial(tutorialIndex+1)}
 else if(d.x!==undefined)closeD();
 else if(d.pick!==undefined){const i=Number(d.pick);if(Number.isFinite(i)){S.sel.has(i)?S.sel.delete(i):S.sel.add(i);drawD()}}
 else if(d.auto!==undefined&&m){S.sel=new Set();const A=S.vh.filter(ok).sort((a,b)=>eta(a,m)-eta(b,m));for(const k of NK(m)){let n=m.need[k]-asgN(m,k);for(const v of A)if(n>0&&v.kind===k){S.sel.add(v.id);n--}}drawD()}
@@ -891,7 +894,9 @@ else if(d.recall!==undefined&&m){m.w=false;m.mk.getElement().classList.remove("w
 else if(d.go!==undefined&&m){let n=0;for(const v of S.vh)if(S.sel.has(v.id)&&ok(v)){v.status="out";v.mid=m.id;go(v,[m.lat,m.lng]);n++}toast("Dispatched "+n+(n>1?" units":" unit"));closeD();render()}});
 $("#themeBtn").onclick=()=>setTheme(themeMode==="dark"?"light":"dark");setTheme(themeMode);
 function closeSettings(){const m=$("#settingsMenu");m.hidden=true;$("#settingsBtn").setAttribute("aria-expanded","false")}
-$("#settingsBtn").onclick=()=>{const m=$("#settingsMenu");m.hidden=!m.hidden;$("#settingsBtn").setAttribute("aria-expanded",String(!m.hidden))};
+$("#settingsBtn").onclick=()=>{const m=$("#settingsMenu");m.hidden=!m.hidden;$("#settingsBtn").setAttribute("aria-expanded",String(!m.hidden));if(!m.hidden)$("#settingsFrequency").value=S.frequency||"normal"};
+$("#settingsFrequency").onchange=()=>{S.frequency=$("#settingsFrequency").value||"normal";S.spawn=({veryquiet:240,quiet:150,normal:90,busy:55,verybusy:30}[S.frequency]||90);saveGame(true);toast("Call frequency updated")};
+$("#replayTutorialBtn").onclick=()=>{closeSettings();showTutorial(0)};
 $("#settingsClose").onclick=closeSettings;
 $("#saveGameBtn").onclick=()=>saveGame(false);
 const adminRow=document.createElement("div");adminRow.className="settings-row";adminRow.innerHTML='<span>Test admin</span><button id="testAdminBtn">Open panel</button>';$("#settingsMenu").insertBefore(adminRow,$("#eraseSaveBtn").parentElement);
@@ -956,6 +961,22 @@ $("#sf").onsubmit=async e=>{
  }catch(x){pre.replaceChildren();$("#stm").textContent="Location search could not connect. Check your connection and try again."}
 };
 let last, lastDraw=0;
+const TUTORIAL_STEPS=[
+ {title:"Your operating area",body:"Your stations create service coverage around their real mapped locations. Calls are generated inside the coverage of services you operate. Build additional stations to extend your reach."},
+ {title:"Incoming calls",body:"New incidents appear on the map and in the Calls tab. Open a call to see what has happened and which units are required. Some incidents may gain extra transport requirements when suitable facilities are available."},
+ {title:"Dispatching units",body:"Select a call, choose the units you want to send, or use Auto-pick to select the nearest available units. Press Dispatch to send them. Units travel to the incident, work on scene and return to their station."},
+ {title:"Vehicles and specialist equipment",body:"Manage each station to buy and rename vehicles. Specialist units require the matching facility expansion and a dedicated parking space. Prisoner transport vans and fire ladder platforms are available from the start."},
+ {title:"Buildings and upgrades",body:"Use the Buildings tab to choose real mapped locations. Small and regular stations have different parking limits. Expand a station to large or complex, then open Facility upgrades to select an expansion, read its details and purchase it. Complex stations can automatically dispatch their own available units within coverage."}
+];
+let tutorialIndex=0;
+function tutorialSeen(){try{return localStorage.getItem("ed-tutorial-seen")==="1"}catch(e){return false}}
+function closeTutorial(){try{localStorage.setItem("ed-tutorial-seen","1")}catch(e){}closeD()}
+function showTutorial(index=0){
+ tutorialIndex=Math.max(0,Math.min(TUTORIAL_STEPS.length-1,index));
+ const step=TUTORIAL_STEPS[tutorialIndex];
+ $("#md").hidden=false;
+ $("#md").innerHTML='<div class="card facility-panel tutorial-panel"><div class="mh"><b>Quick start guide</b><button data-tutorial-skip aria-label="Skip tutorial">✕</button></div><p class="mute">Step '+(tutorialIndex+1)+' of '+TUTORIAL_STEPS.length+'</p><h3>'+step.title+'</h3><p>'+step.body+'</p><div class="tutorial-actions"><button data-tutorial-skip>Skip tutorial</button><button class="pri" data-tutorial-next>'+(tutorialIndex===TUTORIAL_STEPS.length-1?"Finish":"Next")+'</button></div></div>';
+}
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(!S.pz){const d=dt*S.sp;step(d);S.spawn-=d;if(S.spawn<=0){const created=spawn();S.spawn=created?({veryquiet:240,quiet:150,normal:90,busy:55,verybusy:30}[S.frequency]||90)*(.7+Math.random()*.6):10}}if(t-lastAutoSave>autoSaveSeconds*1000)saveGame(true);if(t-lastDraw>=80){draw();lastDraw=t}requestAnimationFrame(loop)}
 async function begin(lat,lng,saved=null,startingSite=null){
 if(map||begin.b)return;if(!saved&&!startingSite){$("#stm").textContent="Please choose one of the real mapped stations before starting.";return}if(saved){restoreGame(saved);setTheme(saved.theme||"dark")}else{S.service=$("#startService").value||"police";S.frequency=$("#callFrequency").value||"normal";S.spawn=({veryquiet:240,quiet:150,normal:90,busy:55,verybusy:30}[S.frequency]||90)}begin.b=1;$("#stm").textContent="Loading real-world station locations...";try{await loadFacilityData()}catch(err){begin.b=0;$("#stm").textContent="Could not load the real-world station data. Please check your connection and try again.";return}$("#stm").textContent="Loading map...";OFF=!(await probe());DLN=DLA/Math.cos(lat*Math.PI/180);S.c=sn([startingSite?startingSite.lat:lat,startingSite?startingSite.lng:lng]);if(!saved)S.zones=[];S.areaOrigin=0;$("#st").hidden=true;
@@ -972,7 +993,7 @@ if(saved){
  for(const m of S.ms){m.mk=L.marker([m.lat,m.lng],{interactive:true,keyboard:true,bubblingMouseEvents:false,icon:icon(`<div class="mc">${incidentGlyph(m.title)}</div><div class="ml"></div>`,28,"mk")}).addTo(map).on("click",e=>{if(e&&e.originalEvent)e.originalEvent.stopPropagation();openD(m.id)});bindCallMarker(m);if(m.w)m.mk.getElement().classList.add("w")}
  drawCoverage();toast("Saved game loaded")
  }else{addS(S.service,startingSite.lat,startingSite.lng,2,startingSite);drawCoverage();spawn()}
- render();setTimeout(()=>map.invalidateSize(),100);last=performance.now();lastAutoSave=performance.now();requestAnimationFrame(loop);setInterval(render,250);refreshResume()}
+ render();setTimeout(()=>map.invalidateSize(),100);last=performance.now();lastAutoSave=performance.now();requestAnimationFrame(loop);setInterval(render,250);refreshResume();if(!saved&&!tutorialSeen())setTimeout(()=>showTutorial(0),650)}
 // Location search remains available independently of map-tile connectivity.
 </script>
 </body>
