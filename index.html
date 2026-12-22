@@ -141,6 +141,17 @@
 .menu-service-icon{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:32px;height:22px;border:2px solid var(--cad);border-radius:4px;background:#fff;color:#17202e;font:800 9px/1 system-ui,sans-serif;letter-spacing:-.3px}
 #tabs button{padding:0}
 #tabs button .menu-service-icon{pointer-events:none}
+/* Compact facility-upgrade panels for mobile screens */
+#md .facility-panel{width:min(270px,calc(100vw - 22px));max-width:270px;box-sizing:border-box}
+#md .facility-list{display:flex;flex-direction:column;gap:5px;max-height:min(34dvh,270px);overflow-y:auto;overscroll-behavior:contain}
+#md .facility-choice{width:100%;min-width:0;text-align:left;align-items:flex-start;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
+#md .facility-choice b,#md .facility-choice span{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#md .facility-choice.on{outline:2px solid var(--accent);outline-offset:-2px}
+#md .facility-detail{border:1px solid var(--line);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px;min-width:0}
+#md .facility-detail p{margin:0;overflow-wrap:anywhere}
+#md .facility-detail button,#md .facility-panel>[data-back-station],#md .facility-panel>[data-back-hospital]{width:100%;white-space:normal}
+@media(max-width:700px){#md .facility-panel{width:min(250px,calc(100vw - 18px));max-width:250px;padding:8px}#md .facility-list{max-height:30dvh}}
+
 </style>
 <style>
 :root{--bg:#e8ecf1;--panel:#f8f9fb;--ink:#17202e;--mute:#667388;--line:#d3d9e2;--fire:#d93a2b;--police:#2563d6;--ems:#12935f;--warn:#e9a117;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -963,14 +974,3 @@ if(saved){
 </script>
 </body>
 </html>
-
-/* Compact facility-upgrade panels for mobile screens */
-#md .facility-panel{width:min(270px,calc(100vw - 22px));max-width:270px;box-sizing:border-box}
-#md .facility-list{display:flex;flex-direction:column;gap:5px;max-height:min(34dvh,270px);overflow-y:auto;overscroll-behavior:contain}
-#md .facility-choice{width:100%;min-width:0;text-align:left;align-items:flex-start;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
-#md .facility-choice b,#md .facility-choice span{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-#md .facility-choice.on{outline:2px solid var(--accent);outline-offset:-2px}
-#md .facility-detail{border:1px solid var(--line);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px;min-width:0}
-#md .facility-detail p{margin:0;overflow-wrap:anywhere}
-#md .facility-detail button,#md .facility-panel>[data-back-station],#md .facility-panel>[data-back-hospital]{width:100%;white-space:normal}
-@media(max-width:700px){#md .facility-panel{width:min(250px,calc(100vw - 18px));max-width:250px;padding:8px}#md .facility-list{max-height:30dvh}}
