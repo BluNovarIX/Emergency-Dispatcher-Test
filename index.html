@@ -633,13 +633,13 @@ function refreshCandidateMarkers(){
  const bounds=map.getBounds(),z=map.getZoom();if(z<8)return;
  const types=["fire","police","ems","recovery","hospital"],all=[];
  for(const type of types){
-  const src=type==="recovery"?[]:FAC[type]||[];
+  const src=FAC[type]||[];
   for(const site of src){if(!bounds.contains([site.lat,site.lng])||candidateIsBuilt(site,type))continue;all.push({site,type})}
  }
  all.sort((a,b)=>kmBetween({lat:map.getCenter().lat,lng:map.getCenter().lng},a.site)-kmBetween({lat:map.getCenter().lat,lng:map.getCenter().lng},b.site));
  for(const item of all.slice(0,240)){
   const {site,type}=item,key=type+"|"+site.id;candidateSiteById.set(key,item);
-  const label=type==="hospital"?"H":({fire:"F",police:"P",ems:"A"}[type]||"");
+  const label=type==="hospital"?"H":({fire:"F",police:"P",ems:"A",recovery:"R"}[type]||"");
   const marker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:"candidate-marker-wrap",html:'<div class="candidate-marker '+type+'">'+label+'</div>',iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:-500}).addTo(map);
   marker.on("click",()=>openCandidatePurchase(type,site));candidateMarkers.push(marker);
  }
