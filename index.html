@@ -518,7 +518,7 @@ const SC=[
 ];
 
 const S={cr:8000,score:0,done:0,fail:0,sp:1,pz:false,st:[],vh:[],ms:[],hosp:[],dc:[],id:1,sel:new Set(),tab:"m",unitFilter:"all",build:null,spawn:20,om:null,c:[0,0],service:"police",frequency:"normal"};
-const HOSPITAL_COST=6500,HOSPITAL_UP=[0,5000,10000],HOSPITAL_CAP=[0,12,30,60];
+const HOSPITAL_COST=6500,HOSPITAL_UP=[0,0,5000,10000],HOSPITAL_CAP=[0,12,30,60];
 const purchasedMissions=new Set();
 const DISPATCH_BUILDING_LIMIT=5,DISPATCH_CENTRE_COST=12000,DISPATCH_CENTRE_RADIUS=20;
 const SAVE_KEY="emergency-dispatch-save-v1",AUTO_SAVE_KEY="ed-autosave-interval";let autoSaveSeconds=15;let suppressSaveOnExit=false;try{const savedInterval=Number(localStorage.getItem(AUTO_SAVE_KEY));if([5,15,30,60].includes(savedInterval))autoSaveSeconds=savedInterval}catch(e){}let lastAutoSave=0,savingNow=false;
