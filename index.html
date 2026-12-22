@@ -154,6 +154,17 @@
 
 .tutorial-panel h3{margin:2px 0 5px;font-size:15px}.tutorial-actions{display:flex;gap:7px;justify-content:space-between}.tutorial-actions button{flex:1;min-width:0;white-space:normal}
 
+/* Keep every management and upgrade popup consistent and compact on phones. */
+#md{max-height:calc(100dvh - 58px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#md>.card{width:min(270px,calc(100vw - 16px));max-width:270px;max-height:calc(100dvh - 58px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-width:0}
+#md>.card .mh{position:sticky;top:-8px;z-index:4;background:var(--panel);padding:5px 0}
+#md>.card .row,#md>.card button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#md>.card h3{margin:5px 0 2px;font-size:12px}
+#md>.card p{margin:4px 0;font-size:11px;line-height:1.35}
+#md .facility-panel{width:min(270px,calc(100vw - 16px));max-width:270px}
+#md .facility-list{max-height:min(28dvh,220px)}
+@media(min-width:701px){#md>.card{width:min(310px,calc(100vw - 24px));max-width:310px;max-height:calc(100dvh - 76px)}}
+
 /* Unowned mapped facilities are deliberately subdued, but remain selectable. */
 .candidate-marker{width:22px;height:22px;border:2px solid #89939d;border-radius:6px;background:rgba(120,130,140,.38);color:#e8edf2;display:flex;align-items:center;justify-content:center;font:800 10px/1 system-ui;box-shadow:0 1px 5px #0005;opacity:.48;filter:grayscale(1)}
 .candidate-marker.hospital{border-radius:50%}
@@ -594,7 +605,8 @@ async function loadFacilityData(){
   if(type==="ems")return /\bambulance (?:station|base)\b/i.test(x.name);
   return true;
 });
- FAC.recovery=[...FAC.police,...FAC.fire,...FAC.ems].map(x=>({...x,id:"recovery-"+x.id,type:"recovery"}));
+ // Recovery depots are a separate service dataset. Do not relabel fire, police or ambulance stations as recovery sites.
+ FAC.recovery=[];
  facilitiesLoaded=true;
 }
 function kmBetween(a,b){return hav([a.lat,a.lng],[b.lat,b.lng])/1000}
