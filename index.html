@@ -759,6 +759,20 @@ function openStationMenu(id){
  ${units.map(v=>`<div class="rename-unit"><span class="unit-ico">${menuIcon(v.kind)}</span><div class="unit-info"><b>${U[v.kind].code}</b><small>${U[v.kind].n} · ${v.status==="idle"?"At station":v.status==="back"?"Returning":"Deployed"}</small></div><input id="unit-name-${v.id}" aria-label="Unit name" value="${String(v.name).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}"><button data-save-unit="${v.id}">Save</button></div>`).join("")||`<p class="mute">No units assigned to this station yet.</p>`}
  </div>`;
 }
+function openStationFacilities(id,selectedName=""){
+ const s=S.st.find(x=>x.id==id);if(!s)return;
+ if(s.lv<2){openStationMenu(id);return}
+ s.facilities=s.facilities||[];
+ const choices=[...(UPGRADE_CHOICES[s.type]?.[2]||[]),...(UPGRADE_CHOICES[s.type]?.[3]||[])].filter(x=>x.name!=="Custody suite");
+ if(s.type==="fire")choices.push({name:"Ambulance parking bay",desc:"Adds one dedicated parking space for an ambulance at this fire station."});
+ const selected=choices.find(x=>x.name===selectedName);
+ const list=choices.map(x=>'<button class="row col facility-choice '+(selectedName===x.name?"on":"")+'" data-facility-select="'+s.id+':'+encodeURIComponent(x.name)+'"><b>'+x.name+'</b><span class="mute">'+(s.facilities.includes(x.name)?"Installed":"Select to view details")+'</span></button>').join("");
+ const isInstalled=selected&&s.facilities.includes(selected.name),isBay=selected&&selected.name==="Ambulance parking bay";
+ const kind=selected&&Object.keys(SPECIAL_UNIT_EXPANSIONS).find(k=>SPECIAL_UNIT_EXPANSIONS[k]===selected.name);
+ const parking=isBay?"1 dedicated ambulance space":kind?"1 dedicated "+(U[kind]?.n||"specialist vehicle")+" space":"No dedicated vehicle bay; staff/operational facility";
+ $("#md").hidden=false;
+ $("#md").innerHTML='<div class="card facility-panel"><div class="mh"><b>'+s.name+' · Facility upgrades</b><button data-x aria-label="Close">✕</button></div><p class="mute">Each expansion costs '+fm(SPECIAL_EXPANSION_COST)+'. Small stations must be expanded to regular size first.</p><div class="facility-list">'+list+'</div>'+(selected?'<section class="facility-detail"><b>'+selected.name+'</b><p>'+selected.desc+'</p><p class="mute">Parking allocation: '+parking+'.</p>'+(isInstalled?'<span class="chip">Installed</span>':'<button class="pri" data-facility-buy="'+s.id+':'+encodeURIComponent(selected.name)+'" '+(S.cr<SPECIAL_EXPANSION_COST?"disabled":"")+'>Purchase expansion · '+fm(SPECIAL_EXPANSION_COST)+'</button>')+'</section>':'<p class="mute">Choose an expansion above to see its details and purchase option.</p>')+'<button data-back-station="'+s.id+'">Back to station</button></div>';
+}
 function openHospitalMenu(id){
  const h=S.hosp.find(x=>x.id===id);if(!h)return;h.patients=h.patients||[];h.reserved=h.reserved||0;
  const owned=h.facilities||["A&E department"];
