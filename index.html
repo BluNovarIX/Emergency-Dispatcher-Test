@@ -592,7 +592,6 @@ function stationRadius(s){return 5+(Math.max(1,s.lv||1)-1)*2.5}
 function stationCapacity(s){return CAP[Math.min(4,Math.max(1,s.lv||1))]||5}
 function stationCellCapacity(s){return CELL_CAP[Math.min(4,Math.max(1,s.lv||1))]||5}
 function stationUnitCount(s){return S.vh.filter(v=>v.sid===s.id).length}
-function stationSpecialSlots(s){return (s.facilities||[]).filter(f=>Object.values(SPECIAL_UNIT_EXPANSIONS).includes(f)).length+((s.facilities||[]).includes("Ambulance parking bay")?1:0)}
 function stationParkingCapacity(s){return stationCapacity(s)}
 const SPECIAL_UNIT_EXPANSIONS={mot:"Roads policing garage",k9:"Dog unit kennels",swat:"Armed response garage",wat:"Additional appliance bay",res:"Heavy rescue workshop",cmd:"Incident command suite",par:"Specialist response bay",ccu:"Critical care bay",hel:"Air response base"};
 function stationSpecialSlots(s){return (s.facilities||[]).filter(f=>Object.values(SPECIAL_UNIT_EXPANSIONS).includes(f)).length+((s.facilities||[]).includes("Ambulance parking bay")?1:0)}
