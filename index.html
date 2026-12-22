@@ -396,8 +396,10 @@ html,body{height:var(--app-height,100%);min-height:0}
 <div class="settings-title"><b>Settings</b><button id="settingsClose" aria-label="Close settings">×</button></div>
 <div class="settings-row"><span>Save game</span><button id="saveGameBtn">Save now</button></div>
 <div class="settings-row"><label for="autoSaveInterval">Autosave interval</label><select id="autoSaveInterval" aria-label="Autosave interval"><option value="5">Every 5 seconds</option><option value="15">Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every 60 seconds</option></select></div>
+<div class="settings-row"><label for="settingsFrequency">Call frequency</label><select id="settingsFrequency" aria-label="Mission spawn speed"><option value="veryquiet">Very quiet · 4 min / 1 active</option><option value="quiet">Quiet · 2.5 min / 2 active</option><option value="normal">Normal · 1.5 min / 4 active</option><option value="busy">Busy · 55 sec / 6 active</option><option value="verybusy">Very busy · 30 sec / 8 active</option></select></div>
 <p class="settings-note" id="saveStatus">Game saves automatically every 15 seconds on this device.</p>
 <div class="settings-row"><span>Map appearance</span><button id="themeBtn" aria-label="Switch to light mode">☀ Light</button></div>
+<div class="settings-row"><span>Game guide</span><button id="replayTutorialBtn">Replay tutorial</button></div>
 <div class="settings-row"><span>Start over</span><button id="eraseSaveBtn" style="border-color:#c43b3b;color:#c43b3b">Erase all save data</button></div>
 <p class="settings-note">Erasing save data permanently removes the saved game on this device and returns to the start screen.</p>
 <p class="settings-note">Pause and game speed are always available in the top bar.</p>
@@ -418,7 +420,7 @@ html,body{height:var(--app-height,100%);min-height:0}
 <h1 style="text-align:center">Emergency Dispatch</h1>
 <p>Choose your operating area and the first emergency service you want to run. You can build other services as your organisation grows.</p>
 <label for="startService">Starting service</label><select id="startService"><option value="police">Police service</option><option value="fire">Fire and rescue service</option><option value="ems">Ambulance service</option></select>
-<label for="callFrequency">Call frequency</label><select id="callFrequency"><option value="quiet">Quiet</option><option value="normal" selected>Normal</option><option value="busy">Busy</option><option value="verybusy">Very busy</option></select>
+<label for="callFrequency">Call frequency</label><select id="callFrequency"><option value="veryquiet">Very quiet</option><option value="quiet">Quiet</option><option value="normal" selected>Normal</option><option value="busy">Busy</option><option value="verybusy">Very busy</option></select>
 <form id="sf"><input id="q" placeholder="Search any UK town, village or city" aria-label="Search any UK town, village or city"><button class="pri">Search locations</button></form>
 <p class="mute" style="margin:5px 0">Choose any result, including small towns and villages.</p><div class="pre" id="pre"></div>
 <p class="warn" id="stm"></p>
@@ -683,7 +685,7 @@ function missionEligible(sc){
  return true;
 }
 function spawn(){
- if(!map||S.ms.length>=Math.min(8,3+(S.done/3|0)))return false;
+ const activeLimit=({veryquiet:1,quiet:2,normal:4,busy:6,verybusy:8}[S.frequency]||4);if(!map||S.ms.length>=activeLimit)return false;
  const fallbacks={
   fire:["Fire alarm activation","A local fire alarm has been activated. Fire crews are requested to investigate.",{eng:1},7,350,0],
   police:["Suspicious activity","A caller has reported suspicious activity nearby. Officers are requested to investigate.",{pat:1},7,300,0],
@@ -954,9 +956,9 @@ $("#sf").onsubmit=async e=>{
  }catch(x){pre.replaceChildren();$("#stm").textContent="Location search could not connect. Check your connection and try again."}
 };
 let last, lastDraw=0;
-function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(!S.pz){const d=dt*S.sp;step(d);S.spawn-=d;if(S.spawn<=0){const created=spawn();S.spawn=created?Math.max(30,60-S.done)*({quiet:1.65,normal:1,busy:.7,verybusy:.48}[S.frequency]||1)*(.7+Math.random()*.6):10}}if(t-lastAutoSave>autoSaveSeconds*1000)saveGame(true);if(t-lastDraw>=80){draw();lastDraw=t}requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(!S.pz){const d=dt*S.sp;step(d);S.spawn-=d;if(S.spawn<=0){const created=spawn();S.spawn=created?({veryquiet:240,quiet:150,normal:90,busy:55,verybusy:30}[S.frequency]||90)*(.7+Math.random()*.6):10}}if(t-lastAutoSave>autoSaveSeconds*1000)saveGame(true);if(t-lastDraw>=80){draw();lastDraw=t}requestAnimationFrame(loop)}
 async function begin(lat,lng,saved=null,startingSite=null){
-if(map||begin.b)return;if(!saved&&!startingSite){$("#stm").textContent="Please choose one of the real mapped stations before starting.";return}if(saved){restoreGame(saved);setTheme(saved.theme||"dark")}else{S.service=$("#startService").value||"police";S.frequency=$("#callFrequency").value||"normal";S.spawn=({quiet:50,normal:20,busy:12,verybusy:8}[S.frequency]||20)}begin.b=1;$("#stm").textContent="Loading real-world station locations...";try{await loadFacilityData()}catch(err){begin.b=0;$("#stm").textContent="Could not load the real-world station data. Please check your connection and try again.";return}$("#stm").textContent="Loading map...";OFF=!(await probe());DLN=DLA/Math.cos(lat*Math.PI/180);S.c=sn([startingSite?startingSite.lat:lat,startingSite?startingSite.lng:lng]);if(!saved)S.zones=[];S.areaOrigin=0;$("#st").hidden=true;
+if(map||begin.b)return;if(!saved&&!startingSite){$("#stm").textContent="Please choose one of the real mapped stations before starting.";return}if(saved){restoreGame(saved);setTheme(saved.theme||"dark")}else{S.service=$("#startService").value||"police";S.frequency=$("#callFrequency").value||"normal";S.spawn=({veryquiet:240,quiet:150,normal:90,busy:55,verybusy:30}[S.frequency]||90)}begin.b=1;$("#stm").textContent="Loading real-world station locations...";try{await loadFacilityData()}catch(err){begin.b=0;$("#stm").textContent="Could not load the real-world station data. Please check your connection and try again.";return}$("#stm").textContent="Loading map...";OFF=!(await probe());DLN=DLA/Math.cos(lat*Math.PI/180);S.c=sn([startingSite?startingSite.lat:lat,startingSite?startingSite.lng:lng]);if(!saved)S.zones=[];S.areaOrigin=0;$("#st").hidden=true;
 map=L.map("map",{preferCanvas:true,fadeAnimation:false,zoomAnimation:false,markerZoomAnimation:false}).setView(S.c,13);
 map.zoomControl.setPosition("bottomleft");
 coverageRings=[];if(saved){map.setView(saved.view.center,saved.view.zoom)}
