@@ -785,10 +785,11 @@ function openStationUpgrade(s){
  $("#md").hidden=false;
  $("#md").innerHTML=`<div class="card"><div class="mh"><b>Upgrade ${s.name} · Level ${next}</b><button data-x aria-label="Close">✕</button></div><p>Choose what this station will gain. Cost: <b>${fm(UP[next])}</b>.</p>${choices.map((c,i)=>`<button class="row col" data-uc="${s.id}:${i}"><b>${c.name}</b><span class="mute">${c.desc}</span></button>`).join("")}</div>`;
 }
-function openHospitalUpgrade(h){
- const next=h.lv+1,choices=HOSPITAL_CHOICES[next]||[];
+function openHospitalUpgrade(h,selected=-1){
+ const next=h.lv+1,choices=HOSPITAL_CHOICES[next]||[],choice=choices[selected];
  $("#md").hidden=false;
- $("#md").innerHTML=`<div class="card"><div class="mh"><b>Expand ${h.name} · Level ${next}</b><button data-x aria-label="Close">✕</button></div><p>Choose the new hospital facility. Cost: <b>${fm(HOSPITAL_UP[next])}</b>.</p>${choices.map((c,i)=>`<button class="row col" data-huc="${h.id}:${i}"><b>${c.name}</b><span class="mute">${c.desc}</span></button>`).join("")}</div>`;
+ const list=choices.map((c,i)=>'<button class="row col facility-choice '+(selected===i?"on":"")+'" data-huc-select="'+h.id+':'+i+'"><b>'+c.name+'</b><span class="mute">'+(h.facilities?.includes(c.name)?"Installed":"Select to view details")+'</span></button>').join("");
+ $("#md").innerHTML='<div class="card facility-panel"><div class="mh"><b>'+h.name+' · Hospital expansion</b><button data-x aria-label="Close">✕</button></div><p class="mute">Choose an expansion to inspect it before purchasing. Cost: '+fm(HOSPITAL_UP[next])+'.</p><div class="facility-list">'+list+'</div>'+(choice?'<section class="facility-detail"><b>'+choice.name+'</b><p>'+choice.desc+'</p>'+(h.facilities?.includes(choice.name)?'<span class="chip">Installed</span>':'<button class="pri" data-huc-buy="'+h.id+':'+selected+'" '+(S.cr<HOSPITAL_UP[next]?"disabled":"")+'>Purchase expansion · '+fm(HOSPITAL_UP[next])+'</button>')+'</section>':'<p class="mute">Select a hospital expansion above to view details and purchase it.</p>')+'<button data-back-hospital="'+h.id+'">Back to hospital</button></div>';
 }
 function render(){
 $("#cr").textContent=fm(S.cr);$("#score").textContent="REP "+S.score;$("#cc").textContent=S.ms.length+(S.ms.length===1?" call":" calls");$("#dn").textContent="✔ "+S.done+(S.fail?"  ✖ "+S.fail:"");
@@ -859,7 +860,9 @@ else if(d.missionPack){const pack=MISSION_PACKS.find(x=>x.id===d.missionPack);if
 else if(d.t){const nextTab=S.tab===d.t?null:d.t;clearPlacement();S.tab=nextTab;S.unitFilter="all";document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b&&!!nextTab));$("#dock").classList.toggle("panel-closed",!nextTab);render()}
 else if(d.b!==undefined){if(d.b)startPlacement(d.b,d.size||"small");else{clearPlacement();render()}}
 else if(d.hu){const h=S.hosp.find(x=>x.id==d.hu);if(h&&h.lv<3&&S.cr>=HOSPITAL_UP[h.lv+1])openHospitalUpgrade(h)}
-else if(d.huc){const [id,index]=d.huc.split(":");const h=S.hosp.find(x=>x.id==id),next=h&&h.lv+1,choice=HOSPITAL_CHOICES[next]?.[+index];if(h&&choice&&next<=3&&S.cr>=HOSPITAL_UP[next]){S.cr-=HOSPITAL_UP[next];h.lv=next;h.facilities.push(choice.name);h.mk.setIcon(icon(`<div class="sk ems">H</div><div class="ml">L${h.lv}</div>`,30,"mk"));toast(h.name+" upgraded: "+choice.name);closeD();render()}}
+else if(d.hucSelect){const [id,index]=d.hucSelect.split(":");const h=S.hosp.find(x=>x.id==id);if(h)openHospitalUpgrade(h,+index)}
+else if(d.hucBuy){const [id,index]=d.hucBuy.split(":");const h=S.hosp.find(x=>x.id==id),next=h&&h.lv+1,choice=HOSPITAL_CHOICES[next]?.[+index];if(h&&choice&&next<=3&&S.cr>=HOSPITAL_UP[next]){S.cr-=HOSPITAL_UP[next];h.lv=next;h.facilities=h.facilities||["A&E department"];h.facilities.push(choice.name);h.mk.setIcon(icon('<div class="sk ems">H</div><div class="ml">L'+h.lv+'</div>',30,"mk"));toast(h.name+" upgraded: "+choice.name);render();openHospitalMenu(h.id)}}
+else if(d.backHospital){const h=S.hosp.find(x=>x.id==d.backHospital);if(h)openHospitalMenu(h.id)}
 else if(d.v){const[i,k]=d.v.split(":"),s=S.st.find(s=>s.id==i);if(s&&!canStationBuy(s,k))return toast("This vehicle needs the correct station expansion or an available parking space");if(s&&S.score<(U[k].rep||0))return toast("This specialist unit unlocks at "+U[k].rep+" REP");if(s&&S.cr>=U[k].c&&canStationBuy(s,k)&&U[k].l<=s.lv){S.cr-=U[k].c;addV(s,k);render();if(!$("#md").hidden)openStationMenu(s.id)}}
 
 else if(d.u){const s=S.st.find(s=>s.id==d.u);if(s&&s.lv<4&&S.cr>=UP[s.lv+1]){const old=s.lv;S.cr-=UP[old+1];s.lv++;if(s.type==="police"&&old===1)s.cells=Math.min(10,(s.cells||0)*2);drawCoverage();toast(s.name+" expanded to "+["","Small","Regular","Large","Complex"][s.lv]);render();openStationMenu(s.id)}}
@@ -960,3 +963,14 @@ if(saved){
 </script>
 </body>
 </html>
+
+/* Compact facility-upgrade panels for mobile screens */
+#md .facility-panel{width:min(270px,calc(100vw - 22px));max-width:270px;box-sizing:border-box}
+#md .facility-list{display:flex;flex-direction:column;gap:5px;max-height:min(34dvh,270px);overflow-y:auto;overscroll-behavior:contain}
+#md .facility-choice{width:100%;min-width:0;text-align:left;align-items:flex-start;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
+#md .facility-choice b,#md .facility-choice span{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#md .facility-choice.on{outline:2px solid var(--accent);outline-offset:-2px}
+#md .facility-detail{border:1px solid var(--line);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px;min-width:0}
+#md .facility-detail p{margin:0;overflow-wrap:anywhere}
+#md .facility-detail button,#md .facility-panel>[data-back-station],#md .facility-panel>[data-back-hospital]{width:100%;white-space:normal}
+@media(max-width:700px){#md .facility-panel{width:min(250px,calc(100vw - 18px));max-width:250px;padding:8px}#md .facility-list{max-height:30dvh}}
