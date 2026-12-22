@@ -153,6 +153,12 @@
 @media(max-width:700px){#md .facility-panel{width:min(250px,calc(100vw - 18px));max-width:250px;padding:8px}#md .facility-list{max-height:30dvh}}
 
 .tutorial-panel h3{margin:2px 0 5px;font-size:15px}.tutorial-actions{display:flex;gap:7px;justify-content:space-between}.tutorial-actions button{flex:1;min-width:0;white-space:normal}
+
+/* Unowned mapped facilities are deliberately subdued, but remain selectable. */
+.candidate-marker{width:22px;height:22px;border:2px solid #89939d;border-radius:6px;background:rgba(120,130,140,.38);color:#e8edf2;display:flex;align-items:center;justify-content:center;font:800 10px/1 system-ui;box-shadow:0 1px 5px #0005;opacity:.48;filter:grayscale(1)}
+.candidate-marker.hospital{border-radius:50%}
+.candidate-marker:after{content:"";position:absolute;inset:-4px;border:1px solid #aab3bd;border-radius:inherit;opacity:.35}
+.candidate-marker-wrap{background:transparent;border:0}
 </style>
 <style>
 :root{--bg:#e8ecf1;--panel:#f8f9fb;--ink:#17202e;--mute:#667388;--line:#d3d9e2;--fire:#d93a2b;--police:#2563d6;--ems:#12935f;--warn:#e9a117;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -615,6 +621,47 @@ function siteOptions(type){
  .filter(site=>![...S.st.map(x=>({lat:x.lat,lng:x.lng,type:x.type})),...S.hosp.map(x=>({lat:x.lat,lng:x.lng,type:"hospital"}))].some(x=>(type==="hospital"?x.type==="hospital":x.type!=="hospital")&&kmBetween(site,x)<min))
  .sort((a,b)=>a.distance-b.distance).slice(0,30);
 }
+
+let candidateMarkers=[],candidateSiteById=new Map(),candidateRefreshQueued=false;
+function candidateIsBuilt(site,type){
+ const same=type==="hospital"?S.hosp:S.st.filter(x=>x.type===type);
+ return same.some(x=>(x.siteId&&x.siteId===site.id)||kmBetween(site,x)<(type==="hospital"?1.2:2.2));
+}
+function refreshCandidateMarkers(){
+ if(!map||!facilitiesLoaded)return;
+ candidateMarkers.forEach(m=>map.removeLayer(m));candidateMarkers=[];candidateSiteById.clear();
+ const bounds=map.getBounds(),z=map.getZoom();if(z<8)return;
+ const types=["fire","police","ems","recovery","hospital"],all=[];
+ for(const type of types){
+  const src=type==="recovery"?[]:FAC[type]||[];
+  for(const site of src){if(!bounds.contains([site.lat,site.lng])||candidateIsBuilt(site,type))continue;all.push({site,type})}
+ }
+ all.sort((a,b)=>kmBetween({lat:map.getCenter().lat,lng:map.getCenter().lng},a.site)-kmBetween({lat:map.getCenter().lat,lng:map.getCenter().lng},b.site));
+ for(const item of all.slice(0,240)){
+  const {site,type}=item,key=type+"|"+site.id;candidateSiteById.set(key,item);
+  const label=type==="hospital"?"H":({fire:"F",police:"P",ems:"A"}[type]||"");
+  const marker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:"candidate-marker-wrap",html:'<div class="candidate-marker '+type+'">'+label+'</div>',iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:-500}).addTo(map);
+  marker.on("click",()=>openCandidatePurchase(type,site));candidateMarkers.push(marker);
+ }
+}
+function openCandidatePurchase(type,site){
+ const isHospital=type==="hospital",label=isHospital?"Hospital":T[type].n+" station",area=[site.city,site.postcode].filter(Boolean).join(" · ");
+ $("#md").hidden=false;
+ $("#md").innerHTML='<div class="card"><div class="mh"><b>'+label+'</b><button data-x aria-label="Close">✕</button></div><p>'+siteLabel(site)+'</p><p class="mute">This mapped location is available to purchase. Choose the size before confirming.</p>'+
+ (isHospital?'<button class="pri" data-buy-site="'+type+'|'+site.id+'" data-size="small">Build hospital · '+fm(HOSPITAL_COST)+'</button>':
+ '<div class="row col"><b>Small station</b><span class="mute">5 vehicle spaces · 1 starting vehicle</span><button class="pri" data-buy-site="'+type+'|'+site.id+'" data-size="small">Purchase · '+fm(COST)+'</button></div><div class="row col"><b>Regular station</b><span class="mute">10 vehicle spaces · 2 starting vehicles</span><button class="pri" data-buy-site="'+type+'|'+site.id+'" data-size="regular">Purchase · '+fm(REGULAR_STATION_COST)+'</button></div>')+
+ '<p class="mute">Unpurchased locations are shown in grey. Your operational buildings remain in their service colours.</p></div>';
+}
+function buyMappedSite(type,siteId,size){
+ const item=(FAC[type]||[]).find(x=>x.id===siteId);if(!item)return toast("That mapped location is no longer available");
+ if(candidateIsBuilt(item,type))return toast("A building already exists at this location");
+ const cost=type==="hospital"?HOSPITAL_COST:(size==="regular"?REGULAR_STATION_COST:COST);
+ if(S.cr<cost)return toast("Not enough credits");
+ S.cr-=cost;
+ if(type==="hospital"){const h=addH(item.lat,item.lng,item);toast(h.name+" hospital built")}
+ else{addS(type,item.lat,item.lng,size==="regular"?2:1,item,size==="regular"?2:1);toast((size==="regular"?"Regular ":"Small ")+T[type].n.toLowerCase()+" station built")}
+ closeD();drawCoverage();refreshCandidateMarkers();render();saveGame(true);
+}
 function seedStartingStations(type){
  const candidates=FAC[type].map(site=>({...site,distance:kmBetween({lat:S.c[0],lng:S.c[1]},site)})).filter(x=>x.distance<=5).sort((a,b)=>a.distance-b.distance);
  const site=candidates[0];
@@ -680,7 +727,7 @@ function custodyStation(excludeId=null){return S.st.find(st=>st.id!==excludeId&&
 function hospitalOptions(rule){return S.hosp.filter(h=>(h.facilities||[]).includes(rule.department)&&(h.patients||[]).length+(h.reserved||0)>0&&((h.patients||[]).length+(h.reserved||0))<=HOSPITAL_CAP[h.lv]||((h.facilities||[]).includes(rule.department)&&(h.patients||[]).length+(h.reserved||0)<HOSPITAL_CAP[h.lv]))}
 function custodyOptions(){return S.st.filter(st=>st.type==="police"&&(st.facilities||[]).includes("Custody suite")&&(st.prisoners||[]).length+(st.cellsReserved||0)<(st.cells||0))}
 function transferPrisoner(sourceId,prisonerId,destId){const source=S.st.find(x=>x.id===sourceId),dest=S.st.find(x=>x.id===destId),p=source?.prisoners?.find(x=>x.id===prisonerId),van=S.vh.find(v=>v.kind==="van"&&ok(v)&&!v.transfer);if(!source||!dest||!p||p.pendingTransfer||!van||dest===source||dest.type!=="police"||!(dest.facilities||[]).includes("Custody suite")||(dest.prisoners||[]).length+(dest.cellsReserved||0)>=(dest.cells||0))return toast("A suitable free van and destination cell are required");dest.cellsReserved=(dest.cellsReserved||0)+1;p.pendingTransfer=true;van.transfer={sourceId,destId,prisonerId,homeId:van.sid};van.status="out";van.mid=null;go(van,[dest.lat,dest.lng]);toast("Prisoner transfer started · destination cell pending");saveGame(true);render()}
-function completePrisonerTransfer(v){const t=v.transfer;if(!t)return;const source=S.st.find(x=>x.id===t.sourceId),dest=S.st.find(x=>x.id===t.destId),p=source?.prisoners?.find(x=>x.id===t.prisonerId);if(dest){dest.cellsReserved=Math.max(0,(dest.cellsReserved||0)-1);if(p){source.prisoners=source.prisoners.filter(x=>x.id!==p.id);const moved={...p,id:S.id++,pendingTransfer:false};delete moved.pendingTransfer;dest.prisoners=(dest.prisoners||[]).concat([moved]);toast("Prisoner delivered · destination cell now occupied")}else toast("Transfer cancelled · prisoner record unavailable")}else if(dest)dest.cellsReserved=Math.max(0,(dest.cellsReserved||0)-1);const home=S.st.find(x=>x.id===t.homeId);v.transfer=null;v.mid=null;if(home){v.status="back";go(v,[home.lat,home.lng])}else v.status="idle";saveGame(true)}
+function completePrisonerTransfer(v){const t=v.transfer;if(!t)return;const source=S.st.find(x=>x.id===t.sourceId),dest=S.st.find(x=>x.id===t.destId),p=source?.prisoners?.find(x=>x.id===t.prisonerId);if(dest)dest.cellsReserved=Math.max(0,(dest.cellsReserved||0)-1);if(dest&&source&&p){source.prisoners=source.prisoners.filter(x=>x.id!==p.id);const moved={...p,id:S.id++,pendingTransfer:false};delete moved.pendingTransfer;dest.prisoners=(dest.prisoners||[]).concat([moved]);toast("Prisoner delivered · destination cell now occupied")}else{if(p)delete p.pendingTransfer;toast("Transfer could not be completed · source cell remains occupied")}const home=S.st.find(x=>x.id===t.homeId);v.transfer=null;v.mid=null;if(home){v.status="back";go(v,[home.lat,home.lng])}else v.status="idle";saveGame(true);render()}
 function missionEligible(sc){
  if(/breakdown/i.test(sc[0])&&!S.st.some(st=>st.type==="recovery"))return false;
  if(sc[5]>S.done||S.score<sc[5]*100||!Object.entries(sc[2]).every(([k,n])=>ownedCount(k)>=n))return false;
@@ -861,6 +908,7 @@ if(d.c){const [lat,lng]=d.c.split(",").map(Number);prepareStartingStation(lat,ln
 else if(d.buildPrev||d.buildNext){const types=Object.keys(T),i=types.indexOf(S.build),step=d.buildPrev?-1:1;startPlacement(types[(i+step+types.length)%types.length])}
 else if(d.sitePrev){previewBuildSite(placementIndex+Number(d.sitePrev))}
 else if(d.siteCancel){clearPlacement();render()}
+else if(d.buySite){const [type,siteId]=d.buySite.split("|");buyMappedSite(type,siteId,d.size||"small")}
 else if(d.siteConfirm){const type=S.build,site=placementSites[placementIndex];if(!site)return toast("Choose a mapped location first");const cost=type==="hospital"?HOSPITAL_COST:(S.buildSize==="regular"?REGULAR_STATION_COST:COST);if(S.cr<cost)return toast("Not enough credits");S.cr-=cost;if(type==="hospital"){const h=addH(site.lat,site.lng,site);toast(h.name+" hospital built at mapped site")}else{addS(type,site.lat,site.lng,2,site,S.buildSize==="regular"?2:1);toast(T[type].n+" station built at "+siteLabel(site))}clearPlacement();drawCoverage();render()}
 else if(d.buildDc){if(S.st.length+S.hosp.length<DISPATCH_BUILDING_LIMIT)return toast("Build 5 stations or hospitals first");if((S.dc||[]).length)return toast("You already have a dispatch centre");if(S.cr<DISPATCH_CENTRE_COST)return toast("Not enough credits");S.cr-=DISPATCH_CENTRE_COST;addDispatchCentre(map.getCenter().lat,map.getCenter().lng)}
 else if(d.dcToggle){const dc=S.dc.find(x=>x.id==d.dcToggle);if(dc){dc.auto=!dc.auto;toast("Automatic dispatch "+(dc.auto?"enabled":"disabled"));render();openDispatchCentreMenu(dc.id)}}
@@ -991,7 +1039,7 @@ map=L.map("map",{preferCanvas:true,fadeAnimation:false,zoomAnimation:false,marke
 map.zoomControl.setPosition("bottomleft");
 coverageRings=[];if(saved){map.setView(saved.view.center,saved.view.zoom)}
 if(OFF)drawGrid();else{try{baseLayer=L.maplibreGL({style:mapStyle(themeMode),attribution:"OpenFreeMap © OpenMapTiles Data from OpenStreetMap"}).addTo(map);const gl=baseLayer.getMaplibreMap();gl.on("error",e=>{if(e?.error)console.warn("OpenFreeMap map error",e.error)})}catch(err){OFF=true;drawGrid();netWarn("off")}}
-map.on("zoomend",updateCadZoom);updateCadZoom();map.on("click",()=>{if(S.build)toast("Use Previous and Next to compare mapped locations")});
+map.on("zoomend",()=>{updateCadZoom();refreshCandidateMarkers()});map.on("moveend",refreshCandidateMarkers);updateCadZoom();map.on("click",()=>{if(S.build)toast("Use Previous and Next to compare mapped locations")});refreshCandidateMarkers();
 if(saved){
  for(const st of S.st){st.mk=L.marker([st.lat,st.lng],{icon:icon(`<div class="sk ${st.type}">${T[st.type].k}</div><div class="ml"></div>`,26,"mk")}).addTo(map).on("click",()=>openStationMenu(st.id))}
  for(const dc of (S.dc||[]))dispatchCentreMarker(dc);
