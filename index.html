@@ -1593,7 +1593,7 @@ if(saved){
  drawCoverage();toast("Saved game loaded")
  }else{addS(S.service,startingSite.lat,startingSite.lng,2,startingSite,"regular");drawCoverage()}
  S.spawn=missionSpawnInterval();
- render();setTimeout(()=>map.invalidateSize(),100);last=performance.now();lastAutoSave=performance.now();requestAnimationFrame(loop);setInterval(render,250);refreshResume()}
+ render();refreshAssetMarkers();setTimeout(()=>map.invalidateSize(),100);last=performance.now();lastAutoSave=performance.now();requestAnimationFrame(loop);setInterval(render,250);refreshResume()}
 loadIconAssets().catch(err=>console.warn("Custom icon packs unavailable; using built-in markers.",err));
 // Location search remains available independently of map-tile connectivity.
 </script>
