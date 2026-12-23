@@ -692,6 +692,7 @@ body{overscroll-behavior-y:none}
 @media(max-width:700px) and (orientation:portrait){
   #st,#pn,#md .card,#settingsMenu,.build-pop{touch-action:pan-y;-webkit-overflow-scrolling:touch}
 }
+.legal-notice{max-width:760px;margin:8px auto 0;padding:0 12px 10px;text-align:center;color:var(--mute);font-size:10px;line-height:1.4}.legal-notice a{color:inherit}
 </style>
 </head>
 <body>
@@ -713,6 +714,7 @@ body{overscroll-behavior-y:none}
 <div class="settings-row"><span>Start over</span><button id="eraseSaveBtn" style="border-color:#c43b3b;color:#c43b3b">Erase all save data</button></div>
 <p class="settings-note">Erasing save data permanently removes the saved game on this device and returns to the start screen.</p>
 <p class="settings-note">Pause and game speed are always available in the top bar.</p>
+<div class="settings-row"><span>About & copyright</span><button id="aboutBtn">View ownership notice</button></div>
 </div>
 </header>
 <main>
@@ -750,6 +752,7 @@ body{overscroll-behavior-y:none}
 <button type="button" id="helpStartBtn">📖 How to play & install</button>
 <button type="button" id="deleteSaveMenuBtn" disabled>Delete saved game</button>
 </footer>
+<p class="legal-notice">© 2026 BluNovarIX. All rights reserved. Original game code, artwork and written content are protected. Third-party components remain under their own licences.</p>
 <p id="resumeInfo" class="starter-save-info" hidden></p>
 </div></div>
 <script>
@@ -1475,6 +1478,7 @@ $("#tutorialBtn").onclick=openHelpScreen;
 function closeSettings(){const m=$("#settingsMenu");m.hidden=true;$("#settingsBtn").setAttribute("aria-expanded","false")}
 $("#settingsBtn").onclick=()=>{const m=$("#settingsMenu");m.hidden=!m.hidden;$("#settingsBtn").setAttribute("aria-expanded",String(!m.hidden))};
 $("#settingsClose").onclick=closeSettings;
+$("#aboutBtn").onclick=()=>{closeSettings();const m=$("#md");m.hidden=false;m.innerHTML='<div class="card"><div class="mh"><b>About & copyright</b><button data-x aria-label="Close">✕</button></div><h3>Emergency Dispatcher</h3><p><b>© 2026 BluNovarIX. All rights reserved.</b></p><p>Emergency Dispatcher is an independently developed game. Its original source code, original artwork, graphics, branding, interface artwork and written content are protected by applicable intellectual property laws. No permission is granted to copy, reproduce, redistribute, adapt or commercially exploit those original materials without prior written permission, except where permitted by law.</p><p>The game is currently owned personally by its individual creator. BluNovarIX is the creator’s public-facing identity and intended brand, not a separate company.</p><p>Third-party libraries, map services, map data and other external materials remain the property of their respective owners and are governed by their own licences and terms. This notice does not claim ownership of those materials.</p><p>For permissions relating to original Emergency Dispatcher material, contact the creator through the official BluNovarIX channel.</p></div>'};
 document.addEventListener("change",e=>{if(e.target.id==="adminService"){openAdminPanel();return}const type=e.target.dataset.mapFilter;if(type){candidateVisible[type]=e.target.checked;renderCandidateBuildings()}});
 $("#saveGameBtn").onclick=()=>saveGame(false);
 $("#exitGameBtn").onclick=()=>{if(!confirm("Save your progress and return to the opening menu? You can close this browser tab yourself if you want to leave the game completely."))return;S.pz=true;$("#pz").textContent="▶";const saved=saveGame(true);if(!saved){S.pz=false;$("#pz").textContent="⏸";return alert("Your game could not be saved. Please use Save now and check your device storage before exiting.");}location.reload();};
