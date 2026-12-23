@@ -1009,6 +1009,13 @@ function dispatchViewTabs(){
 }
 function openD(id){const call=S.ms.find(x=>x.id===Number(id));if(!call){toast("That call is no longer active. The call list has been refreshed.");render();return}S.om=call.id;S.sel=new Set();dispatchView="new";drawD();}
 function closeD(){S.om=null;$("#md").hidden=true;drawCoverage()}
+function drawDispatchWindow(){
+ const list=dispatchCallsForView(dispatchView);
+ const heading={new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView];
+ const rows=list.length?list.map(c=>'<button type="button" class="row" data-open-call="'+c.id+'"><span><b>'+c.title+'</b><small class="mute"> · #'+c.id+'</small></span><span class="mute">'+S.vh.filter(v=>v.mid===c.id&&(v.status==="out"||v.status==="scene")).length+' units</span></button>').join(""):'<p class="mute">No calls in this category.</p>';
+ $("#md").hidden=false;
+ $("#md").innerHTML='<div class="card"><div class="mh"><b>🚨 Dispatch</b><button data-x aria-label="Close">✕</button></div>'+dispatchViewTabs()+'<section class="dispatch-call-list"><h3>'+heading+'</h3>'+rows+'</section></div>';
+}
 function drawD(){
  const m=S.ms.find(x=>x.id===S.om);if(!m)return closeD();
  const A=S.vh.filter(ok).map(v=>({v,e:eta(v,m)})).sort((a,b)=>a.e-b.e),working=callCrewSummary(m),workingHtml=working.length?working.map(({vehicle,crew})=>'<div class="row col"><b>'+U[vehicle.kind].code+' · '+vehicle.name+' · '+(vehicle.status==="scene"?"On scene":"Responding")+'</b><span class="mute">'+(crew.length?crew.map(p=>p.name+" ("+p.role+")").join(", "):"No staff assigned")+'</span></div>').join(""):"<p class=\"mute\">No crews assigned to this call yet.</p>";
@@ -1017,7 +1024,6 @@ function drawD(){
  const list=dispatchCallsForView(dispatchView);
  const statusList='<section class="dispatch-call-list"><h3>'+({new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView])+'</h3>'+(list.length?list.map(c=>'<button type="button" class="row" data-open-call="'+c.id+'"><span><b>'+c.title+'</b><small class="mute"> · #'+c.id+'</small></span><span class="mute">'+(S.vh.filter(v=>v.mid===c.id&&(v.status==="out"||v.status==="scene")).length)+' units</span></button>').join(""):'<p class="mute">No calls in this category.</p>')+'</section>';
  $("#md").hidden=false;
- $("#md").innerHTML='<div class="card"><div class="mh"><b>🚨 Dispatch</b><button data-x aria-label="Close">✕</button></div>'+dispatchViewTabs()+list.length&&dispatchView!=="new" ? list : "" ;
  $("#md").innerHTML='<div class="card"><div class="mh"><b>🚨 '+m.title+'</b><button data-x aria-label="Close">✕</button></div>'+dispatchViewTabs()+listHtmlPlaceholder(m,A,workingHtml,sn,miss);
 }
 function listHtmlPlaceholder(m,A,workingHtml,sn,miss){
