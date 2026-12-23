@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Emergency Dispatch">
+<meta name="theme-color" content="#141b25">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/logo.jpeg">
 <style>
 .leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-layer{position:absolute;left:0;top:0}
 .leaflet-container{overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:none}
@@ -98,6 +101,21 @@
 .start-actions{display:flex;gap:8px;justify-content:center;margin:8px 0 12px}
 .start-actions button{flex:1;max-width:190px;font-weight:800}
 #resumeInfo{margin:0;text-align:center;font-size:11px}
+#md.help-mode{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;width:auto;height:auto;max-width:none;max-height:none;z-index:4000;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(4,9,16,.78)}
+#md.help-mode .card{width:min(650px,100%);max-width:650px;max-height:calc(100dvh - 24px);overflow:auto;padding:14px;gap:10px;border-radius:14px}
+#md.help-mode .mh{position:sticky;top:-14px;z-index:2;background:var(--panel);padding:4px 0 8px}
+.help-intro{color:var(--mute);font-size:12px}
+.help-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.help-section{min-width:0;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.help-section h3{margin:0 0 5px;font-size:13px}
+.help-section p,.help-section li{font-size:12px;line-height:1.4}
+.help-section p{margin:0}
+.help-section ol,.help-section ul{margin:5px 0 0;padding-left:19px}
+.help-install-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.help-install-steps>div{padding:9px;border:1px solid var(--line);border-radius:10px}
+.help-install-steps h3{font-size:13px;margin:0 0 5px}
+.help-install-steps ol{margin:0;padding-left:19px;font-size:12px;line-height:1.5}
+@media(max-width:560px){#md.help-mode{padding:7px}#md.help-mode .card{max-height:calc(100dvh - 14px);padding:10px}.help-grid,.help-install-steps{grid-template-columns:1fr}.help-section{padding:8px}}
 /* Clear, compact building placement controller */
 #bn{left:8px;right:auto;top:52px;bottom:auto;transform:none;width:min(250px,calc(100vw - 16px));max-height:calc(100dvh - 70px);display:block;padding:0;background:transparent;color:var(--ink);border-radius:13px;pointer-events:none}
 #bn .build-pop{pointer-events:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:7px;box-shadow:0 6px 24px rgba(0,0,0,.38);display:flex;flex-direction:column;gap:5px;max-height:inherit;overflow-y:auto}
@@ -460,6 +478,7 @@ html,body{height:var(--app-height,100%);min-height:0}
 <img src="assets/logo.jpeg" alt="Emergency Dispatch logo" style="display:block;width:min(240px,72vw);max-height:150px;object-fit:contain;margin:0 auto 4px">
 <h1 style="text-align:center">Emergency Dispatch</h1>
 <div class="start-actions"><button type="button" class="pri" id="newGameBtn">New Game</button><button type="button" id="loadGameBtn" hidden>Load Game</button></div>
+<div class="start-actions"><button type="button" id="helpStartBtn">📖 How to play & install</button></div>
 <p id="startIntro">Choose your operating area and the first emergency service you want to run. You can build other services as your organisation grows.</p>
 <label for="startService">Starting service</label><select id="startService"><option value="police">Police service</option><option value="fire">Fire and rescue service</option><option value="ems">Ambulance service</option></select>
 <label for="callFrequency">Call frequency</label><select id="callFrequency"><option value="veryquiet">Very Quiet</option><option value="quiet">Quiet</option><option value="normal" selected>Normal</option><option value="busy">Busy</option><option value="verybusy">Very Busy</option></select>
@@ -1037,7 +1056,7 @@ function dispatchViewTabs(){
  return '<nav class="dispatch-tabs" aria-label="Dispatch call status">'+items.map(([id,label])=>'<button type="button" data-dispatch-view="'+id+'" class="'+(dispatchView===id?'on':'')+'">'+label+' <small>'+dispatchCallsForView(id).length+'</small></button>').join("")+'</nav>';
 }
 function openD(id){const call=S.ms.find(x=>x.id===Number(id));if(!call){toast("That call is no longer active. The call list has been refreshed.");render();return}S.om=call.id;S.sel=new Set();drawD();}
-function closeD(){S.om=null;S.sel=new Set();$("#md").hidden=true;$("#md").innerHTML="";drawCoverage()}
+function closeD(){S.om=null;S.sel=new Set();$("#md").hidden=true;$("#md").classList.remove("help-mode");$("#md").innerHTML="";drawCoverage()}
 function drawDispatchWindow(){
  const list=dispatchCallsForView(dispatchView);
  const heading={new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView];
@@ -1160,7 +1179,34 @@ else if(d.go!==undefined&&m){dispatchSelected(m.id)}});
 $("#soundAlerts").checked=soundAlerts;$("#soundAlerts").onchange=e=>{soundAlerts=e.target.checked;try{localStorage.setItem(SOUND_ALERT_KEY,soundAlerts?"on":"off")}catch(err){}if(soundAlerts){playAlert("new");toast("Sound alerts enabled")}else toast("Sound alerts muted")};
 $("#missionFrequency").value=S.frequency||"normal";$("#missionFrequency").onchange=e=>{S.frequency=e.target.value;S.spawn=missionSpawnInterval();saveGame(true);toast("Mission frequency updated · "+Math.round(S.spawn)+" seconds between calls")};
  $("#adminToolsBtn").onclick=()=>{closeSettings();openAdminPanel()};
- $("#tutorialBtn").onclick=()=>{$("#md").hidden=false;$("#md").innerHTML='<div class="card"><div class="mh"><b>Emergency Dispatcher · Quick tutorial</b><button data-x aria-label="Close">✕</button></div><ol><li>Choose your starting service and an active mapped station.</li><li>Use the left-side service tabs to view calls, stations, units, hospitals and prisons.</li><li>Open a call, select the nearest available units or use Auto-pick, then dispatch.</li><li>Build small or regular stations from mapped locations. Expand them to large and complex as your organisation grows.</li><li>Buy custody cells at police stations and build a prison to enable prisoner transfers.</li><li>Hire staff, allocate them to vehicles and install a Crew training room to train specialist skills.</li><li>Adjust mission frequency in Settings. Your progress autosaves on this device.</li></ol></div>'};
+ let installPromptEvent=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPromptEvent=e;const btn=$("#installHelpBtn");if(btn)btn.hidden=false});
+window.addEventListener("appinstalled",()=>{installPromptEvent=null;const btn=$("#installHelpBtn");if(btn){btn.hidden=false;btn.disabled=true;btn.textContent="App installed"}});
+function openHelpScreen(){
+ closeSettings();
+ const panel=$("#md");panel.classList.add("help-mode");panel.hidden=false;
+ panel.innerHTML=`<div class="card"><div class="mh"><b>Emergency Dispatcher · Player guide</b><button data-x aria-label="Close guide">✕</button></div>
+ <p class="help-intro">A quick guide to running your emergency services network. You can reopen this guide at any time from Settings.</p>
+ <div class="help-grid">
+ <section class="help-section"><h3>1. Start your service</h3><p>Choose Police, Fire or Ambulance, set the call frequency and select a real mapped station in your chosen town or city. Your first station is the base for your new organisation. You can add other services later.</p></section>
+ <section class="help-section"><h3>2. Read the map and menus</h3><p>The left-side icons open service and management panels. Use them to view calls, stations, vehicles, hospitals, prisons, upgrades and mission options. Tap map markers to inspect individual locations.</p></section>
+ <section class="help-section"><h3>3. Respond to incidents</h3><p>Open a new call from its map marker or the calls panel. Available vehicles are listed nearest-first with distance and estimated arrival time. Select the units you want, then press Dispatch. Auto-pick is an optional shortcut; nothing is sent by manual selection alone.</p></section>
+ <section class="help-section"><h3>4. Build your network</h3><p>Use the Buildings panel to choose a service and preview mapped sites before buying. Grey map locations are available to purchase; your owned buildings remain visible. Select a station to manage its vehicles, staff, facilities and upgrades.</p></section>
+ <section class="help-section"><h3>5. Vehicles, crews and training</h3><p>Buy vehicles at suitable stations, hire staff and assign crew to units. Specialist vehicles need the appropriate trained staff and facilities. Use training facilities to unlock skills such as armed response and dog handling.</p></section>
+ <section class="help-section"><h3>6. Hospitals and custody</h3><p>Hospitals can be expanded with treatment departments to handle different patient types. Police stations can be fitted with custody cells, and prisons provide facilities for prisoner transfers. Check that the required destination is available before sending transport units.</p></section>
+ <section class="help-section"><h3>7. Progress and special missions</h3><p>Complete calls to earn credits, coins and reputation. Use these to expand stations, buy units and unlock further options. Mission frequency can be changed in Settings. Some specialist incidents require specific vehicles, facilities or trained crews.</p></section>
+ <section class="help-section"><h3>8. Dispatch Centre</h3><p>A Dispatch Centre becomes available after you own enough buildings. Automatic dispatch is an optional feature: upgrade a station to Complex, then enable automatic dispatch from the Dispatch Centre menu. It only covers calls within its marked area.</p></section>
+ </div>
+ <section class="help-section"><h3>Saving your game</h3><p>Your game autosaves on this device at the interval shown in Settings (15 seconds by default). You can also open Settings → Save game → Save now. Saves are stored in this browser on this device; they do not automatically transfer to another phone, tablet or computer. Avoid private/incognito browsing and do not clear the browser's site data if you want to keep your save.</p></section>
+ <section class="help-section"><h3>Save Emergency Dispatcher as an app</h3><p>Install it from the browser so it gets its own home-screen icon and opens in a standalone app-style window. If the game was opened inside WhatsApp, Facebook or another app, first open the link in your normal browser.</p>
+ <div class="help-install-steps"><div><h3>Android phones and tablets</h3><ol><li>Open this game in Chrome.</li><li>Tap the three-dot menu in the top corner.</li><li>Choose Install app, or Add to Home screen.</li><li>Confirm Install or Add. Find the icon on your home screen or app list.</li></ol></div><div><h3>iPhone and iPad</h3><ol><li>Open this game in Safari.</li><li>Tap the Share button.</li><li>Choose Add to Home Screen. If needed, scroll down the Share menu.</li><li>Tap Add. Open the new icon from your home screen.</li></ol></div></div>
+ <button type="button" class="pri" id="installHelpBtn" hidden>Install Emergency Dispatcher</button>
+ <p class="help-intro">If no Install button appears above, use the browser menu steps. The game still works in the browser if installation is unavailable.</p></section>
+ </div>`;
+ const installBtn=$("#installHelpBtn");
+ if(installBtn){installBtn.hidden=!installPromptEvent;installBtn.onclick=async()=>{if(!installPromptEvent)return;const promptEvent=installPromptEvent;installPromptEvent=null;await promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome==="accepted"){installBtn.disabled=true;installBtn.textContent="Installation accepted"}else installBtn.hidden=true}}
+}
+$("#tutorialBtn").onclick=openHelpScreen;
  $("#themeBtn").onclick=()=>setTheme(themeMode==="dark"?"light":"dark");setTheme(themeMode);
 function closeSettings(){const m=$("#settingsMenu");m.hidden=true;$("#settingsBtn").setAttribute("aria-expanded","false")}
 $("#settingsBtn").onclick=()=>{const m=$("#settingsMenu");m.hidden=!m.hidden;$("#settingsBtn").setAttribute("aria-expanded",String(!m.hidden))};
@@ -1232,6 +1278,7 @@ refreshResume();
 $("#loadGameBtn").onclick=()=>{const data=readSave();if(data){$("#callFrequency").value=SPAWN_RULES[data.state.frequency]?data.state.frequency:"normal";begin(data.state.c[0],data.state.c[1],data)}else refreshResume()};
 $("#deleteSaveMenuBtn").onclick=deleteSavedGame;
 $("#newGameBtn").onclick=()=>{$("#startIntro").textContent="Choose your starting service and location to begin a new game.";$("#startService").focus();$("#startService").scrollIntoView({behavior:"smooth",block:"center"})};
+$("#helpStartBtn").onclick=openHelpScreen;
 window.addEventListener("pagehide",()=>saveGame(true));document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveGame(true)});
 $("#sf").onsubmit=async e=>{
  e.preventDefault();const q=$("#q").value.trim();if(!q)return;
