@@ -657,7 +657,7 @@ async function loadFacilityData(){
  facilitiesLoaded=true;
 }
 function kmBetween(a,b){return hav([a.lat,a.lng],[b.lat,b.lng])/1000}
-function stationRadius(s){return 3+(Math.max(1,s.lv||1)-1)*2}
+function stationRadius(s){return Math.min(6,1.5+Math.max(0,(S.st||[]).length-1)*0.5)}
 function clearPlacement(){if(placementMarker&&map)map.removeLayer(placementMarker);placementMarker=null;placementSites=[];placementIndex=0;S.build=null;$("#dock")?.classList.remove("placing")}
 function previewBuildSite(index){if(!S.build||!placementSites.length)return;placementIndex=(index+placementSites.length)%placementSites.length;const site=placementSites[placementIndex];if(placementMarker)map.removeLayer(placementMarker);placementMarker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:"",html:'<div class="placement-pin"><span>＋</span></div>',iconSize:[42,48],iconAnchor:[21,42]}),zIndexOffset:2000,interactive:false}).addTo(map);map.flyTo([site.lat,site.lng],Math.max(map.getZoom(),15),{duration:.65});render()}
 function startPlacement(type,size="regular"){clearPlacement();S.tab=null;document.querySelectorAll("#tabs button").forEach(x=>x.classList.remove("on"));$("#dock").classList.add("placing","panel-closed");S.build=type;S.buildSize=size;renderCandidateBuildings();const center=map.getCenter();placementSites=(type==="prison"||type==="recovery")?[{id:type+"-manual",type,lat:center.lat,lng:center.lng,name:"Selected map location",city:"Tap map to move"}]:siteOptions(type);if(!placementSites.length){render();return toast("No active mapped locations found for this service in the current area.")}previewBuildSite(0)}
@@ -837,7 +837,7 @@ function spawn(){
  if(prisoner)m.need.van=1;
  if(hospital)hospital.reserved=(hospital.reserved||0)+1;if(custody)custody.cellsReserved=(custody.cellsReserved||0)+1;
  m.mk=L.marker([m.lat,m.lng],{interactive:true,keyboard:true,bubblingMouseEvents:false,autoPanOnFocus:false,icon:icon(`<div class="mc">${incidentGlyph(m)}</div><div class="ml"></div>`,40,"mk")}).addTo(map).on("click",e=>{if(e&&e.originalEvent)e.originalEvent.stopPropagation();openD(m.id)});bindCallMarker(m);
- S.ms.push(m);playAlert("new");if(patient)setTimeout(()=>playAlert("patient"),550);toast("🚨 New call: "+m.title);autoDispatchCall(m);return true
+ S.ms.push(m);playAlert("new");if(patient)setTimeout(()=>playAlert("patient"),550);toast("🚨 New call: "+m.title);autoDispatchCall(m);openD(m.id);return true
 }
 const SPECIAL_EVENTS=[
  {title:"Major hazardous materials incident",desc:"A chemical incident has escalated. HART and heavy rescue support are required.",need:{eng:2,res:1,hart:1,amb:1,pat:1},reward:6200,coins:12,rep:350},
@@ -852,7 +852,7 @@ function beginSpecialEvent(ev){
  const origin=origins[Math.random()*origins.length|0],radius=stationRadius(origin),dy=(Math.random()*2-1)*radius/111.32,dx=(Math.random()*2-1)*radius/(111.32*Math.max(.2,Math.cos(origin.lat*Math.PI/180))),q=sn([origin.lat+dy,origin.lng+dx]);
  const m={id:S.id++,lat:q[0],lng:q[1],title:ev.title,desc:ev.desc,need:{...ev.need},dur:ev.reward/100*5,rw:ev.reward,ttl:900,w:false,p:0,coinReward:ev.coins,elapsed:0,escalated:false,escalationEligible:false,eventMission:true,eventRep:ev.rep};
  m.mk=L.marker([m.lat,m.lng],{interactive:true,keyboard:true,bubblingMouseEvents:false,autoPanOnFocus:false,icon:icon('<div class="mc">⚠</div><div class="ml">EVENT</div>',32,"mk")}).addTo(map).on("click",e=>{if(e&&e.originalEvent)e.originalEvent.stopPropagation();openD(m.id)});
- bindCallMarker(m);S.ms.push(m);playAlert("new");toast("🚨 EVENT ACTIVE: "+m.title+" · enhanced reward available");autoDispatchCall(m);return true
+ bindCallMarker(m);S.ms.push(m);playAlert("new");toast("🚨 EVENT ACTIVE: "+m.title+" · enhanced reward available");autoDispatchCall(m);openD(m.id);return true
 }
 function processSpecialEvents(dt){
  if(!map||S.done<3)return;
@@ -915,7 +915,7 @@ for(const m of S.ms.slice()){
  if(m.w){m.p+=dt;if(m.p>=m.dur)finish(m,true)}
  else if(asg(m)){
   m.elapsed=(m.elapsed||0)+dt;
-  if(!m.escalated&&m.escalationEligible){const arrivals=S.vh.filter(v=>v.mid===m.id&&v.status==="out").map(v=>eta(v,m));if(m.escalationCountdown==null&&arrivals.length&&Math.min(...arrivals)<=15)m.escalationCountdown=30;if(m.escalationCountdown!=null){m.escalationCountdown-=dt;if(m.escalationCountdown<=0){const extra=NK(m).find(k=>S.vh.some(v=>v.kind===k&&ok(v)&&!v.mid));if(extra){m.need[extra]++;playAlert("upgrade");toast("Incident escalating: additional "+U[extra].n.toLowerCase()+" requested at "+m.title)}m.escalated=true}}}
+  if(!m.escalated&&m.escalationEligible){const arrivals=S.vh.filter(v=>v.mid===m.id&&v.status==="out").map(v=>eta(v,m));if(m.escalationCountdown==null&&arrivals.length&&Math.min(...arrivals)<=15)m.escalationCountdown=30;if(m.escalationCountdown!=null){m.escalationCountdown-=dt;if(m.escalationCountdown<=0){const extra=NK(m).find(k=>S.vh.some(v=>v.kind===k&&ok(v)&&!v.mid));if(extra){m.need[extra]++;playAlert("upgrade");toast("Incident escalating: additional "+U[extra].n.toLowerCase()+" requested at "+m.title);openD(m.id)}m.escalated=true}}}
   if(NK(m).every(k=>sceneN(m,k)>=m.need[k])){m.w=true;m.p=0;m.mk.getElement().classList.add("w")}
  }else{m.ttl-=dt;if(m.ttl<=0)finish(m,false)}
 }
@@ -1032,7 +1032,7 @@ function dispatchViewTabs(){
  return '<nav class="dispatch-tabs" aria-label="Dispatch call status">'+items.map(([id,label])=>'<button type="button" data-dispatch-view="'+id+'" class="'+(dispatchView===id?'on':'')+'">'+label+' <small>'+dispatchCallsForView(id).length+'</small></button>').join("")+'</nav>';
 }
 function openD(id){const call=S.ms.find(x=>x.id===Number(id));if(!call){toast("That call is no longer active. The call list has been refreshed.");render();return}S.om=call.id;S.sel=new Set();drawD();}
-function closeD(){S.om=null;$("#md").hidden=true;drawCoverage()}
+function closeD(){S.om=null;S.sel=new Set();$("#md").hidden=true;$("#md").innerHTML="";drawCoverage()}
 function drawDispatchWindow(){
  const list=dispatchCallsForView(dispatchView);
  const heading={new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView];
@@ -1051,7 +1051,7 @@ function drawD(){
  $("#md").innerHTML='<div class="card"><div class="mh"><b>🚨 '+m.title+'</b><button data-x aria-label="Close">✕</button></div>'+dispatchViewTabs()+listHtmlPlaceholder(m,A,workingHtml,sn,miss);
  const dispatchButton=$("#md [data-go]");if(dispatchButton){dispatchButton.addEventListener("pointerup",e=>{e.preventDefault();e.stopPropagation();dispatchSelected(m.id)},{passive:false});}
 }
-function dispatchSelected(callId){const call=S.ms.find(x=>x.id===Number(callId));if(!call)return closeD();let n=0;for(const v of S.vh)if(S.sel.has(v.id)&&ok(v)){v.status="out";v.mid=call.id;go(v,[call.lat,call.lng]);n++}toast("Dispatched "+n+(n===1?" unit":" units"));closeD();render();$("#md").hidden=true;}
+function dispatchSelected(callId){const call=S.ms.find(x=>x.id===Number(callId));if(!call)return closeD();let n=0;for(const v of S.vh)if(S.sel.has(v.id)&&ok(v)){v.status="out";v.mid=call.id;go(v,[call.lat,call.lng]);n++}S.om=null;S.sel=new Set();$("#md").hidden=true;$("#md").innerHTML="";toast("Dispatched "+n+(n===1?" unit":" units"));drawCoverage();render();}
 function listHtmlPlaceholder(m,A,workingHtml,sn,miss){
  const list=dispatchCallsForView(dispatchView);
  const listHtml='<section class="dispatch-call-list"><h3>'+({new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView])+'</h3>'+(list.length?list.map(c=>'<button type="button" class="row" data-open-call="'+c.id+'"><span><b>'+c.title+'</b><small class="mute"> · #'+c.id+'</small></span><span class="mute">'+S.vh.filter(v=>v.mid===c.id&&(v.status==="out"||v.status==="scene")).length+' units</span></button>').join(""):'<p class="mute">No calls in this category.</p>')+'</section>';
