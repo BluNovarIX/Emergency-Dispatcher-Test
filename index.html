@@ -749,15 +749,19 @@ function unitStationCode(st){
 function unitTypeCode(kind){return ({amb:"AMB",par:"RRV",ccu:"CCU",hel:"HEMS",hart:"HART",ptv:"PTS",bari:"BAR",eng:"PUMP",lad:"ALP",wat:"WT",res:"HRU",cmd:"CSU",foam:"FRT",wru:"WRU",pat:"IRV",mot:"TM",k9:"DSU",swat:"ARV",rpu:"RPU",pov:"POV",drn:"DRU",van:"PPT",tow:"REC",rec:"HREC"})[kind]||"UNIT"}
 function nextUnitCallsign(st,kind,excludeId=null){
  const prefix=unitStationCode(st),type=unitTypeCode(kind);
- const used=(S.vh||[]).filter(v=>v.id!==excludeId&&v.sid===st.id&&v.kind===kind&&v.callsign).map(v=>Number((String(v.callsign).match(/-(\\d+)$/)||[])[1])||0);
+ // Number vehicles in the station's shared lineup, regardless of vehicle type.
+ const used=(S.vh||[]).filter(v=>v.id!==excludeId&&v.sid===st.id&&v.callsign).map(v=>Number((String(v.callsign).match(/-(\\d+)$/)||[])[1])||0);
  return prefix+"-"+type+"-"+String(Math.max(0,...used)+1).padStart(2,"0");
 }
 function migrateUnitCallsigns(){
+ // Existing saves are renumbered in their original station lineup order.
  const ordered=[...(S.vh||[])].sort((a,b)=>(a.id||0)-(b.id||0));
+ const positions=new Map();
  for(const v of ordered){const st=(S.st||[]).find(x=>x.id===v.sid);if(!st)continue;
-  const oldName=String(v.name||""),generic=oldName.startsWith(String(U[v.kind]?.n||"")+" ") && / \\d+$/.test(oldName);
-  if(!v.callsign)v.callsign=nextUnitCallsign(st,v.kind,v.id);
-  if(!oldName||generic)v.name=v.callsign;
+  const oldCallsign=String(v.callsign||""),oldName=String(v.name||""),generic=oldName.startsWith(String(U[v.kind]?.n||"")+" ") && / \\d+$/.test(oldName);
+  const position=(positions.get(st.id)||0)+1;positions.set(st.id,position);
+  v.callsign=unitStationCode(st)+"-"+unitTypeCode(v.kind)+"-"+String(position).padStart(2,"0");
+  if(!oldName||generic||oldName===oldCallsign)v.name=v.callsign;
  }
 }
 function addV(s,k){const callsign=nextUnitCallsign(s,k),v={id:S.id++,kind:k,type:U[k].s,sid:s.id,lat:s.lat,lng:s.lng,status:"idle",mid:null,path:null,name:callsign,callsign,hid:true,o:-1};
