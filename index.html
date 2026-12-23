@@ -345,6 +345,39 @@ body.bld #bn .build-pop{background:var(--panel);border:1px solid var(--line);box
 #dock #tabs{display:flex;flex-direction:column;gap:5px;padding:0;border:0;overflow-y:auto;min-height:0;max-height:calc(100dvh - 70px);scrollbar-width:none}
 #dock #tabs button{flex:0 0 38px;width:38px;min-width:38px;height:38px;padding:0;font-size:19px;line-height:1}
 #dock #nb:not([hidden]){position:fixed;left:60px;right:10px;bottom:30px;margin:0;font-size:12px}
+/* Refined, mobile-first opening screen */
+#st{align-items:flex-start;justify-content:center;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px))}
+#st>.starter-shell{width:100%;max-width:560px;gap:12px;margin:auto}
+.starter-brand{text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
+.starter-brand img{display:block;width:min(190px,54vw);max-height:112px;object-fit:contain}
+.starter-brand h1{font-size:23px;margin:0;letter-spacing:.2px}
+.starter-brand p{font-size:12px;color:var(--mute);line-height:1.35;margin:0;max-width:420px}
+.starter-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#st .starter-choice{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;max-width:none;min-width:0;min-height:68px;padding:10px 12px;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+#st .starter-choice strong{font-size:14px}
+#st .starter-choice small{font-size:11px;font-weight:400;line-height:1.3;color:var(--mute)}
+#st .starter-choice.starter-new{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+#st .starter-choice:disabled{opacity:.65;cursor:not-allowed}
+.starter-setup{border:1px solid var(--line);border-radius:13px;background:var(--panel);padding:12px;gap:10px}
+.starter-section-heading{display:flex;flex-direction:column;gap:3px}
+.starter-section-heading>span{font-size:9px;letter-spacing:1.2px;font-weight:900;color:var(--accent)}
+.starter-section-heading>b{font-size:14px}
+.starter-section-heading>small{font-size:11px;line-height:1.35;color:var(--mute)}
+.starter-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.starter-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+#st .starter-field label{margin:0;font-size:11px}
+#st .starter-field select{font-size:14px;min-height:42px}
+.location-heading{margin-top:2px}
+#sf{display:flex;gap:7px;align-items:stretch}
+#sf input{min-width:0;width:100%;font-size:14px}
+#sf button{min-width:86px;max-width:none}
+#st .pre{max-height:25dvh;overflow:auto}
+#st .pre button{width:100%;text-align:left;min-height:40px;padding:8px 10px}
+#st .warn{font-size:11px;line-height:1.35}
+.starter-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#st .starter-footer button{min-height:38px;padding:7px 10px;font-size:11px;max-width:none}
+#st .starter-save-info{font-size:10px;color:var(--mute);text-align:center}
+@media(max-width:420px){#st{padding-left:10px;padding-right:10px}.starter-brand img{width:min(160px,48vw);max-height:90px}.starter-brand h1{font-size:20px}.starter-setup{padding:10px}.starter-settings-grid{gap:7px}#st .starter-field select{font-size:13px;padding:8px 7px}.starter-choice-grid{gap:7px}}
 </style>
  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
 
@@ -474,19 +507,32 @@ html,body{height:var(--app-height,100%);min-height:0}
 </aside>
 </main>
 <div id="md" hidden></div>
-<div id="st"><div>
-<img src="assets/logo.jpeg" alt="Emergency Dispatch logo" style="display:block;width:min(240px,72vw);max-height:150px;object-fit:contain;margin:0 auto 4px">
-<h1 style="text-align:center">Emergency Dispatch</h1>
-<div class="start-actions"><button type="button" class="pri" id="newGameBtn">New Game</button><button type="button" id="loadGameBtn" hidden>Load Game</button></div>
-<div class="start-actions"><button type="button" id="helpStartBtn">📖 How to play & install</button></div>
-<p id="startIntro">Choose your operating area and the first emergency service you want to run. You can build other services as your organisation grows.</p>
-<label for="startService">Starting service</label><select id="startService"><option value="police">Police service</option><option value="fire">Fire and rescue service</option><option value="ems">Ambulance service</option></select>
-<label for="callFrequency">Call frequency</label><select id="callFrequency"><option value="veryquiet">Very Quiet</option><option value="quiet">Quiet</option><option value="normal" selected>Normal</option><option value="busy">Busy</option><option value="verybusy">Very Busy</option></select>
-<form id="sf"><input id="q" placeholder="Search any UK town, village or city" aria-label="Search any UK town, village or city"><button class="pri">Search locations</button></form>
-<p class="mute" style="margin:5px 0">Choose any result, including small towns and villages.</p><div class="pre" id="pre"></div>
+<div id="st"><div class="starter-shell">
+<header class="starter-brand">
+<img src="assets/logo.jpeg" alt="Emergency Dispatch logo">
+<h1>Emergency Dispatcher</h1>
+<p>Build your emergency services network and respond to incidents across the map.</p>
+</header>
+<div class="starter-choice-grid">
+<button type="button" class="starter-choice starter-new" id="newGameBtn"><strong>＋ New Game</strong><small>Set up a new emergency services operation</small></button>
+<button type="button" class="starter-choice starter-load" id="loadGameBtn" disabled><strong>↻ Load Game</strong><small id="loadGameHint">No saved game found on this device</small></button>
+</div>
+<section class="starter-setup" id="startSetup">
+<div class="starter-section-heading"><span>NEW OPERATION</span><b>Set up your starting area</b><small id="startIntro">Choose your first service, call frequency and a real station to begin. You can add other services as you grow.</small></div>
+<div class="starter-settings-grid">
+<div class="starter-field"><label for="startService">Starting service</label><select id="startService"><option value="police">Police service</option><option value="fire">Fire and rescue service</option><option value="ems">Ambulance service</option></select></div>
+<div class="starter-field"><label for="callFrequency">Call frequency</label><select id="callFrequency"><option value="veryquiet">Very Quiet · 4 min</option><option value="quiet">Quiet · 2.5 min</option><option value="normal" selected>Normal · 1.5 min</option><option value="busy">Busy · 55 sec</option><option value="verybusy">Very Busy · 30 sec</option></select></div>
+</div>
+<div class="starter-section-heading location-heading"><span>STARTING LOCATION</span><b>Where will you operate?</b><small>Search for a UK or Irish town, village or city, then choose one of its active stations.</small></div>
+<form id="sf"><input id="q" placeholder="Search town, village or city" aria-label="Search any UK town, village or city"><button class="pri">Search</button></form>
+<div class="pre" id="pre"></div>
 <p class="warn" id="stm"></p>
-<p id="resumeInfo" class="mute" hidden></p>
-<div class="start-actions" style="margin-top:18px"><button type="button" id="deleteSaveMenuBtn" style="border-color:#c43b3b;color:#c43b3b">Delete Save Game</button></div>
+</section>
+<footer class="starter-footer">
+<button type="button" id="helpStartBtn">📖 How to play & install</button>
+<button type="button" id="deleteSaveMenuBtn" disabled>Delete saved game</button>
+</footer>
+<p id="resumeInfo" class="starter-save-info" hidden></p>
 </div></div>
 <script>
 /* @preserve
@@ -610,7 +656,7 @@ const DISPATCH_BUILDING_LIMIT=5,DISPATCH_CENTRE_COST=9000,DISPATCH_CENTRE_RADIUS
 const SAVE_KEY="emergency-dispatch-save-v1",AUTO_SAVE_KEY="ed-autosave-interval";let autoSaveSeconds=15;let suppressSaveOnExit=false;try{const savedInterval=Number(localStorage.getItem(AUTO_SAVE_KEY));if([5,15,30,60].includes(savedInterval))autoSaveSeconds=savedInterval}catch(e){}let lastAutoSave=0,savingNow=false;
 function saveGame(silent=false){if(suppressSaveOnExit||!map)return false;try{const clean=a=>a.map(({mk,...x})=>x);const payload={version:2,savedAt:Date.now(),state:{...S,dc:clean(S.dc||[]),sel:[...S.sel],st:clean(S.st),vh:clean(S.vh),hosp:clean(S.hosp),prisons:clean(S.prisons||[]),staff:S.staff||[],ms:clean(S.ms),purchased:[...purchasedMissions]},view:{center:map.getCenter(),zoom:map.getZoom()},theme:themeMode};localStorage.setItem(SAVE_KEY,JSON.stringify(payload));lastAutoSave=performance.now();const label="Saved "+new Date(payload.savedAt).toLocaleString();if($("#saveStatus"))$("#saveStatus").textContent=label;if(!silent)toast("Game saved on this device");return true}catch(e){if(!silent)toast("Could not save. Device storage may be full or unavailable.");return false}}
 function readSave(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return null;const data=JSON.parse(raw);return data&&[1,2].includes(data.version)&&data.state&&data.view?data:null}catch(e){return null}}
-function refreshResume(){const data=readSave(),load=$("#loadGameBtn"),info=$("#resumeInfo"),del=$("#deleteSaveMenuBtn");if(load)load.hidden=!data;if(del)del.disabled=!data;if(info){info.hidden=!data;if(data)info.textContent="Saved game available · "+new Date(data.savedAt).toLocaleString()+" · "+data.state.done+" completed calls";}}
+function refreshResume(){const data=readSave(),load=$("#loadGameBtn"),hint=$("#loadGameHint"),info=$("#resumeInfo"),del=$("#deleteSaveMenuBtn");if(load){load.disabled=!data;load.setAttribute("aria-disabled",String(!data));}if(hint)hint.textContent=data?"Saved "+new Date(data.savedAt).toLocaleString()+" · "+(Number(data.state.done)||0)+" completed calls":"No saved game found on this device";if(del)del.disabled=!data;if(info){info.hidden=!data;if(data)info.textContent="Saved game available on this device · "+new Date(data.savedAt).toLocaleString();}}
 function restoreGame(data){Object.assign(S,data.state);S.coins=Math.max(0,Number(data.state.coins)||0);S.events=data.state.events||[];S.eventTimer=Number.isFinite(data.state.eventTimer)?data.state.eventTimer:1800;S.sel=new Set(data.state.sel||[]);S.st=data.state.st||[];S.vh=data.state.vh||[];migrateUnitCallsigns();S.hosp=data.state.hosp||[];S.prisons=data.state.prisons||[];for(const p of S.prisons){p.lv=p.lv||1;p.facilities=p.facilities||[];p.capacity=PRISON_CAPACITY_BY_LEVEL[p.lv]||p.capacity||PRISON_CAPACITY;p.reserved=p.reserved||0}S.staff=data.state.staff||[];S.staffId=data.state.staffId||1;S.ms=data.state.ms||[];S.dc=data.state.dc||[];for(const st of S.st){st.facilities=st.facilities||[];st.cells=st.cells||((st.facilities||[]).includes("Custody suite")?4:0);st.prisoners=st.prisoners||[];st.lv=Math.min(4,Math.max(1,st.lv||2))}delete S.zones;delete S.coverage;delete S.areaOrigin;S.pz=false;S.build=null;S.om=null;S.tab="m";purchasedMissions.clear();for(const id of data.state.purchased||[]){const p=MISSION_PACKS.find(x=>x.id===id);if(p){purchasedMissions.add(id);for(const call of p.calls)if(!SC.some(x=>x[0]===call[0]))SC.push(call)}}}
 let coverageRings=[],placementSites=[],placementIndex=0,placementMarker=null;
 let map,OFF=0,DLA=.006,DLN=.009,baseLayer=null,themeMode="dark";
@@ -1277,7 +1323,7 @@ pre.innerHTML=CITIES.map(c=>`<button type="button" data-c="${c[1]},${c[2]}">${c[
 refreshResume();
 $("#loadGameBtn").onclick=()=>{const data=readSave();if(data){$("#callFrequency").value=SPAWN_RULES[data.state.frequency]?data.state.frequency:"normal";begin(data.state.c[0],data.state.c[1],data)}else refreshResume()};
 $("#deleteSaveMenuBtn").onclick=deleteSavedGame;
-$("#newGameBtn").onclick=()=>{$("#startIntro").textContent="Choose your starting service and location to begin a new game.";$("#startService").focus();$("#startService").scrollIntoView({behavior:"smooth",block:"center"})};
+$("#newGameBtn").onclick=()=>{$("#startIntro").textContent="Choose your first service and call frequency, then search for a town and select an active station.";$("#startSetup").classList.add("starter-setup-active");$("#startService").focus();$("#startService").scrollIntoView({behavior:"smooth",block:"center"})};
 $("#helpStartBtn").onclick=openHelpScreen;
 window.addEventListener("pagehide",()=>saveGame(true));document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveGame(true)});
 $("#sf").onsubmit=async e=>{
@@ -1293,9 +1339,9 @@ $("#sf").onsubmit=async e=>{
  }catch(x){pre.replaceChildren();$("#stm").textContent="Location search could not connect. Check your connection and try again."}
 };
 let last, lastDraw=0;
-function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(!S.pz){const visualDt=dt*S.sp;step(dt,visualDt);S.spawn-=dt;if(S.spawn<=0){const created=spawn();S.spawn=created?missionSpawnInterval()*(.9+Math.random()*.2):10}}if(t-lastAutoSave>autoSaveSeconds*1000)saveGame(true);if(t-lastDraw>=80){draw();lastDraw=t}requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(map&&!S.pz){const visualDt=dt*S.sp;step(dt,visualDt);S.spawn-=dt;if(S.spawn<=0){const created=spawn();S.spawn=created?missionSpawnInterval()*(.9+Math.random()*.2):10}}if(t-lastAutoSave>autoSaveSeconds*1000)saveGame(true);if(t-lastDraw>=80){draw();lastDraw=t}requestAnimationFrame(loop)}
 async function begin(lat,lng,saved=null,startingSite=null){
-if(map||begin.b)return;if(!saved&&!startingSite){$("#stm").textContent="Please choose one of the real mapped stations before starting.";return}if(saved){restoreGame(saved);setTheme(saved.theme||"dark")}else{S.service=$("#startService").value||"police"}const chosenFrequency=$("#callFrequency").value;S.frequency=SPAWN_RULES[chosenFrequency]?chosenFrequency:"normal";S.spawn=missionSpawnInterval();$("#missionFrequency").value=S.frequency;begin.b=1;$("#stm").textContent="Loading real-world station locations...";try{await loadFacilityData()}catch(err){begin.b=0;$("#stm").textContent="Could not load the real-world station data. Please check your connection and try again.";return}$("#stm").textContent="Loading map...";OFF=!(await probe());DLN=DLA/Math.cos(lat*Math.PI/180);S.c=sn([startingSite?startingSite.lat:lat,startingSite?startingSite.lng:lng]);if(!saved)S.zones=[];S.areaOrigin=0;$("#st").hidden=true;
+if(map||begin.b)return;if(!saved&&!startingSite){$("#stm").textContent="Please choose one of the real mapped stations before starting.";return}if(saved){restoreGame(saved);setTheme(saved.theme||"dark");S.frequency=SPAWN_RULES[S.frequency]?S.frequency:"normal"}else{S.service=$("#startService").value||"police";const chosenFrequency=$("#callFrequency").value;S.frequency=SPAWN_RULES[chosenFrequency]?chosenFrequency:"normal"}S.spawn=missionSpawnInterval();$("#missionFrequency").value=S.frequency;begin.b=1;$("#stm").textContent="Loading real-world station locations...";try{await loadFacilityData()}catch(err){begin.b=0;$("#stm").textContent="Could not load the real-world station data. Please check your connection and try again.";return}$("#stm").textContent="Loading map...";OFF=!(await probe());DLN=DLA/Math.cos(lat*Math.PI/180);S.c=sn([startingSite?startingSite.lat:lat,startingSite?startingSite.lng:lng]);if(!saved)S.zones=[];S.areaOrigin=0;$("#st").hidden=true;
 map=L.map("map",{preferCanvas:true,fadeAnimation:false,zoomAnimation:false,markerZoomAnimation:false}).setView(S.c,13);
 map.zoomControl.setPosition("bottomleft");
 coverageRings=[];if(saved){map.setView(saved.view.center,saved.view.zoom)}
@@ -1309,7 +1355,8 @@ if(saved){
  for(const v of S.vh){v.mk=L.marker([v.lat,v.lng],{icon:icon(cadVehicle(v.kind),34,"vm"),interactive:false,zIndexOffset:500}).addTo(map);v.mk.getElement().style.display="none"}
  for(const m of S.ms){m.mk=L.marker([m.lat,m.lng],{interactive:true,keyboard:true,bubblingMouseEvents:false,icon:icon(`<div class="mc">${incidentGlyph(m)}</div><div class="ml"></div>`,40,"mk")}).addTo(map).on("click",e=>{if(e&&e.originalEvent)e.originalEvent.stopPropagation();openD(m.id)});bindCallMarker(m);if(m.w)m.mk.getElement().classList.add("w")}
  drawCoverage();toast("Saved game loaded")
- }else{addS(S.service,startingSite.lat,startingSite.lng,2,startingSite,"regular");drawCoverage();spawn()}
+ }else{addS(S.service,startingSite.lat,startingSite.lng,2,startingSite,"regular");drawCoverage()}
+ S.spawn=missionSpawnInterval();
  render();setTimeout(()=>map.invalidateSize(),100);last=performance.now();lastAutoSave=performance.now();requestAnimationFrame(loop);setInterval(render,250);refreshResume()}
 // Location search remains available independently of map-tile connectivity.
 </script>
