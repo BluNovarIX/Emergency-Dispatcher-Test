@@ -1,4 +1,4 @@
-name: Deploy test game to GitHub Pages
+name: Deploy test game to GitHub Pages # static SVG icon extraction enabled
 
 on:
   push:
