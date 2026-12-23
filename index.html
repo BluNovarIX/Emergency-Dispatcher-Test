@@ -742,9 +742,9 @@ function unitStationCode(st){
  const raw=String(st.name||"UNIT").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
  const words=raw.replace(/\b(FIRE|POLICE|AMBULANCE|STATION|HEADQUARTERS|HQ|HOSPITAL|DEPOT|ROAD|SERVICE|NHS|TRUST)\b/g," ").replace(/[^A-Z0-9 ]/g," ").trim().split(/\s+/).filter(Boolean);
  const base=(words[0]||"UNIT").slice(0,3).padEnd(3,"X");
- const used=(S.st||[]).filter(x=>x.id!==st.id&&x.unitCode===base).length;
- st.unitCode=used?base+String(used+1):base;
- return st.unitCode;
+ const used=new Set((S.st||[]).filter(x=>x.id!==st.id).map(x=>x.unitCode).filter(Boolean));
+ let code=base,n=2;while(used.has(code))code=base+n++;
+ st.unitCode=code;return code;
 }
 function unitTypeCode(kind){return ({amb:"AMB",par:"RRV",ccu:"CCU",hel:"HEMS",hart:"HART",ptv:"PTS",bari:"BAR",eng:"PUMP",lad:"ALP",wat:"WT",res:"HRU",cmd:"CSU",foam:"FRT",wru:"WRU",pat:"IRV",mot:"TM",k9:"DSU",swat:"ARV",rpu:"RPU",pov:"POV",drn:"DRU",van:"PPT",tow:"REC",rec:"HREC"})[kind]||"UNIT"}
 function nextUnitCallsign(st,kind,excludeId=null){
@@ -753,19 +753,24 @@ function nextUnitCallsign(st,kind,excludeId=null){
  const used=(S.vh||[]).filter(v=>v.id!==excludeId&&v.sid===st.id&&v.callsign).map(v=>Number((String(v.callsign).match(/-(\\d+)$/)||[])[1])||0);
  return prefix+"-"+type+"-"+String(Math.max(0,...used)+1).padStart(2,"0");
 }
-function migrateUnitCallsigns(){
- // Existing saves are renumbered in their original station lineup order.
- const ordered=[...(S.vh||[])].sort((a,b)=>(a.id||0)-(b.id||0));
- const positions=new Map();
- for(const v of ordered){const st=(S.st||[]).find(x=>x.id===v.sid);if(!st)continue;
-  const oldCallsign=String(v.callsign||""),oldName=String(v.name||""),generic=oldName.startsWith(String(U[v.kind]?.n||"")+" ") && / \\d+$/.test(oldName);
-  const position=(positions.get(st.id)||0)+1;positions.set(st.id,position);
-  v.callsign=unitStationCode(st)+"-"+unitTypeCode(v.kind)+"-"+String(position).padStart(2,"0");
-  if(!oldName||generic||oldName===oldCallsign)v.name=v.callsign;
- }
+function renumberStationVehicles(st){
+ const ordered=(S.vh||[]).filter(v=>v.sid===st.id).sort((a,b)=>(a.id||0)-(b.id||0));
+ ordered.forEach((v,index)=>{v.callsign=unitStationCode(st)+"-"+unitTypeCode(v.kind)+"-"+String(index+1).padStart(2,"0");v.name=v.callsign});
 }
-function addV(s,k){const callsign=nextUnitCallsign(s,k),v={id:S.id++,kind:k,type:U[k].s,sid:s.id,lat:s.lat,lng:s.lng,status:"idle",mid:null,path:null,name:callsign,callsign,hid:true,o:-1};
-v.mk=L.marker([s.lat,s.lng],{icon:icon(cadVehicle(k),34,"vm"),interactive:false,zIndexOffset:500}).addTo(map);v.mk.getElement().style.display="none";S.vh.push(v);autoAssignStationStaff(s.id)}
+function migrateUnitCallsigns(){
+ // Give every station a unique prefix, then number its complete fleet in purchase order.
+ const used=new Set();
+ for(const st of [...(S.st||[])].sort((a,b)=>(a.id||0)-(b.id||0))){
+  const raw=String(st.name||"UNIT").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+  const words=raw.replace(/\b(FIRE|POLICE|AMBULANCE|STATION|HEADQUARTERS|HQ|HOSPITAL|DEPOT|ROAD|SERVICE|NHS|TRUST)\b/g," ").replace(/[^A-Z0-9 ]/g," ").trim().split(/\s+/).filter(Boolean);
+  const base=(words[0]||"UNIT").slice(0,3).padEnd(3,"X");
+  let code=String(st.unitCode||"");if(!code||used.has(code)){code=base;let n=2;while(used.has(code))code=base+n++}
+  st.unitCode=code;used.add(code);
+ }
+ for(const st of S.st||[])renumberStationVehicles(st);
+}
+function addV(s,k){const v={id:S.id++,kind:k,type:U[k].s,sid:s.id,lat:s.lat,lng:s.lng,status:"idle",mid:null,path:null,name:"",callsign:"",hid:true,o:-1};
+v.mk=L.marker([s.lat,s.lng],{icon:icon(cadVehicle(k),34,"vm"),interactive:false,zIndexOffset:500}).addTo(map);v.mk.getElement().style.display="none";S.vh.push(v);renumberStationVehicles(s);autoAssignStationStaff(s.id)}
 function addS(type,lat,lng,nv,site,size="regular"){const n=S.st.filter(s=>s.type===type).length+1,lv=({small:1,regular:2,large:3,complex:4}[size]||2);if(lv===4&&!complexAllowed(type,lat,lng))return toast("Another "+T[type].n.toLowerCase()+" complex is already within "+COMPLEX_EXCLUSION_KM+" km.");const s={id:S.id++,type,lat,lng,lv,name:site?siteLabel(site):T[type].n+" "+n,siteId:site?.id||null,facilities:[],cells:0,cellsReserved:0,prisoners:[],autoHire:false,autoHireTimer:STAFF_AUTO_HIRE_INTERVAL};
 s.mk=L.marker([lat,lng],{icon:icon(`<div class="sk ${type}">${T[type].k}</div><div class="ml"></div>`,26,"mk")}).addTo(map).on("click",()=>openStationMenu(s.id));S.st.push(s);for(let i=0;i<nv;i++){addV(s,BASE[type]);const v=S.vh[S.vh.length-1],role={police:"Police officer",fire:"Firefighter",ems:"Ambulance clinician",recovery:"Recovery operator"}[type]||"Staff";for(let j=0;j<requiredCrew(v);j++)S.staff.push({id:S.staffId++,stationId:s.id,vehicleId:null,role,name:newStaffName(s.id),trained:[],experience:0,shift:"Day"});autoAssignStationStaff(s.id)}}
 function addPrison(lat,lng,site){const n=(S.prisons||[]).length+1,p={id:S.id++,lat,lng,name:site?siteLabel(site):"Prison "+n,siteId:site?.id||null,lv:1,capacity:PRISON_CAPACITY,prisoners:[],reserved:0,facilities:[]};p.mk=L.marker([lat,lng],{icon:icon('<div class="sk" style="background:#555;color:#fff;border:2px solid #ddd;font-size:19px">▥</div><div class="ml">Prison</div>',30,"mk")}).addTo(map).on("click",()=>openPrisonMenu(p.id));S.prisons.push(p);return p}
@@ -1224,7 +1229,7 @@ function showLocationResults(items){
 }
 pre.innerHTML=CITIES.map(c=>`<button type="button" data-c="${c[1]},${c[2]}">${c[0]}</button>`).join("");
 refreshResume();
-$("#loadGameBtn").onclick=()=>{const data=readSave();if(data)begin(data.state.c[0],data.state.c[1],data);else refreshResume()};
+$("#loadGameBtn").onclick=()=>{const data=readSave();if(data){$("#callFrequency").value=SPAWN_RULES[data.state.frequency]?data.state.frequency:"normal";begin(data.state.c[0],data.state.c[1],data)}else refreshResume()};
 $("#deleteSaveMenuBtn").onclick=deleteSavedGame;
 $("#newGameBtn").onclick=()=>{$("#startIntro").textContent="Choose your starting service and location to begin a new game.";$("#startService").focus();$("#startService").scrollIntoView({behavior:"smooth",block:"center"})};
 window.addEventListener("pagehide",()=>saveGame(true));document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveGame(true)});
@@ -1243,7 +1248,7 @@ $("#sf").onsubmit=async e=>{
 let last, lastDraw=0;
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(!S.pz){const visualDt=dt*S.sp;step(dt,visualDt);S.spawn-=dt;if(S.spawn<=0){const created=spawn();S.spawn=created?missionSpawnInterval()*(.9+Math.random()*.2):10}}if(t-lastAutoSave>autoSaveSeconds*1000)saveGame(true);if(t-lastDraw>=80){draw();lastDraw=t}requestAnimationFrame(loop)}
 async function begin(lat,lng,saved=null,startingSite=null){
-if(map||begin.b)return;if(!saved&&!startingSite){$("#stm").textContent="Please choose one of the real mapped stations before starting.";return}if(saved){restoreGame(saved);setTheme(saved.theme||"dark")}else{S.service=$("#startService").value||"police";S.frequency=$("#callFrequency").value||"normal";S.spawn=missionSpawnInterval()}begin.b=1;$("#stm").textContent="Loading real-world station locations...";try{await loadFacilityData()}catch(err){begin.b=0;$("#stm").textContent="Could not load the real-world station data. Please check your connection and try again.";return}$("#stm").textContent="Loading map...";OFF=!(await probe());DLN=DLA/Math.cos(lat*Math.PI/180);S.c=sn([startingSite?startingSite.lat:lat,startingSite?startingSite.lng:lng]);if(!saved)S.zones=[];S.areaOrigin=0;$("#st").hidden=true;
+if(map||begin.b)return;if(!saved&&!startingSite){$("#stm").textContent="Please choose one of the real mapped stations before starting.";return}if(saved){restoreGame(saved);setTheme(saved.theme||"dark")}else{S.service=$("#startService").value||"police"}const chosenFrequency=$("#callFrequency").value;S.frequency=SPAWN_RULES[chosenFrequency]?chosenFrequency:"normal";S.spawn=missionSpawnInterval();$("#missionFrequency").value=S.frequency;begin.b=1;$("#stm").textContent="Loading real-world station locations...";try{await loadFacilityData()}catch(err){begin.b=0;$("#stm").textContent="Could not load the real-world station data. Please check your connection and try again.";return}$("#stm").textContent="Loading map...";OFF=!(await probe());DLN=DLA/Math.cos(lat*Math.PI/180);S.c=sn([startingSite?startingSite.lat:lat,startingSite?startingSite.lng:lng]);if(!saved)S.zones=[];S.areaOrigin=0;$("#st").hidden=true;
 map=L.map("map",{preferCanvas:true,fadeAnimation:false,zoomAnimation:false,markerZoomAnimation:false}).setView(S.c,13);
 map.zoomControl.setPosition("bottomleft");
 coverageRings=[];if(saved){map.setView(saved.view.center,saved.view.zoom)}
