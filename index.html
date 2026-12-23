@@ -570,6 +570,82 @@ img,canvas,svg{max-width:100%}
  #st .pre{max-height:14dvh}
 }
 </style>
+
+<style id="cross-browser-landscape-scroll-fix">
+/* Final responsive overrides: keep the map clear and every menu independently scrollable. */
+:root{--app-height:100vh}
+@supports(height:100dvh){:root{--app-height:100dvh}}
+html,body{width:100%;min-width:0;min-height:0}
+body{overscroll-behavior-y:none}
+#st{touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;max-height:var(--app-height)}
+#st>.starter-shell{min-width:0}
+#pn,#md,#md .card,#settingsMenu,.build-pop,.pre,.hospital-departments,.staff-assign-options{
+  touch-action:pan-y;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-gutter:stable;
+}
+#pn{overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 60px)}
+#md:not(.help-mode){overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 54px)}
+#md:not(.help-mode) .card{overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 54px)}
+#settingsMenu{overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 54px)}
+#bn .build-pop{overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 60px)}
+/* A slim left toolbar with a separate pop-out panel works better in short landscape viewports. */
+@media (max-width:900px) and (orientation:landscape) and (max-height:600px){
+  html,body{height:var(--app-height);overflow:hidden}
+  header{height:38px;min-height:38px;padding:2px 6px;gap:4px}
+  main{height:calc(var(--app-height) - 38px);min-height:0}
+  #mw,#map{height:100%;min-height:0}
+  #dock,#dock:not(.min){
+    position:fixed!important;left:5px!important;right:auto!important;top:44px!important;bottom:auto!important;
+    width:44px!important;height:auto!important;max-height:calc(var(--app-height) - 50px)!important;
+    overflow:visible!important;padding:3px!important;display:flex!important;flex-direction:column!important;
+  }
+  #dock #tabs{display:flex!important;flex:0 1 auto;flex-direction:column!important;gap:4px;max-height:calc(var(--app-height) - 58px);overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y}
+  #dock #tabs button{flex:0 0 36px;width:38px;min-width:38px;height:36px;min-height:36px;padding:0}
+  #pn{position:absolute!important;left:48px!important;right:auto!important;top:0!important;bottom:auto!important;
+      width:min(275px,calc(100vw - 58px))!important;max-height:calc(var(--app-height) - 52px)!important;
+      overflow-x:hidden!important;overflow-y:auto!important;padding:7px!important}
+  #md:not(.help-mode){left:6px!important;right:auto!important;top:44px!important;bottom:auto!important;
+      width:min(290px,calc(100vw - 12px))!important;max-height:calc(var(--app-height) - 50px)!important}
+  #md:not(.help-mode) .card{max-height:calc(var(--app-height) - 50px)!important}
+  #settingsMenu{left:auto!important;right:6px!important;top:43px!important;width:min(270px,calc(100vw - 12px))!important;
+      max-height:calc(var(--app-height) - 49px)!important}
+  #bn{left:6px!important;right:auto!important;top:44px!important;bottom:auto!important;
+      width:min(270px,calc(100vw - 12px))!important;max-height:calc(var(--app-height) - 50px)!important}
+  #bn .build-pop{max-height:calc(var(--app-height) - 50px)!important}
+  #toast{max-width:48vw}
+  #st{align-items:flex-start!important;justify-content:flex-start!important;overflow-x:hidden!important;overflow-y:auto!important;
+      padding:5px 10px calc(8px + env(safe-area-inset-bottom,0px))!important}
+  #st>.starter-shell{
+    width:100%;max-width:900px;margin:auto;display:grid!important;
+    grid-template-columns:minmax(145px,.7fr) minmax(0,1.3fr);
+    grid-template-areas:"brand choices" "brand setup" "footer setup" "save setup";
+    align-items:start;gap:6px 12px
+  }
+  .starter-brand{grid-area:brand;position:sticky;top:4px}
+  .starter-brand img{width:min(135px,22vw);max-height:68px}
+  .starter-brand h1{font-size:16px}
+  .starter-choice-grid{grid-area:choices;gap:5px}
+  #st .starter-choice{min-height:42px;padding:5px 7px}
+  #st .starter-choice strong{font-size:11px}
+  #st .starter-choice small{font-size:9px}
+  .starter-setup{grid-area:setup;padding:7px;gap:6px}
+  .starter-section-heading>b{font-size:12px}
+  .starter-section-heading>small{font-size:9px}
+  .starter-settings-grid{gap:6px}
+  #st .starter-field select,#sf input,#sf button{min-height:32px;font-size:12px;padding:5px 7px}
+  #st .pre{max-height:20vh;max-height:calc(var(--app-height) * .2);overflow-y:auto}
+  #st .pre button{min-height:30px;font-size:10px;padding:5px 7px}
+  .starter-footer{grid-area:footer;flex-direction:column;align-items:stretch;gap:4px}
+  #st .starter-footer button{min-height:30px;font-size:10px;padding:5px}
+  #st .starter-save-info{grid-area:save;font-size:9px}
+}
+/* Scrolling stays available in portrait and in embedded browsers; the map retains its own gestures. */
+@media(max-width:700px) and (orientation:portrait){
+  #st,#pn,#md .card,#settingsMenu,.build-pop{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+}
+</style>
 </head>
 <body>
 <header>
@@ -1421,7 +1497,7 @@ $("#deleteSaveMenuBtn").onclick=deleteSavedGame;
 $("#newGameBtn").onclick=()=>{$("#startIntro").textContent="Choose your first service and call frequency, then search for a town and select an active station.";$("#startSetup").classList.add("starter-setup-active");$("#startService").focus();$("#startService").scrollIntoView({behavior:"smooth",block:"center"})};
 $("#helpStartBtn").onclick=openHelpScreen;
 let layoutResizeFrame=0;
-function refreshViewportLayout(){if(layoutResizeFrame)return;layoutResizeFrame=requestAnimationFrame(()=>{layoutResizeFrame=0;if(map){map.invalidateSize({pan:false});if(typeof updateCadZoom==="function")updateCadZoom();}})}
+function refreshViewportLayout(){if(layoutResizeFrame)return;layoutResizeFrame=requestAnimationFrame(()=>{layoutResizeFrame=0;const vv=window.visualViewport;const h=vv&&Math.abs(vv.scale-1)<.01?vv.height:window.innerHeight;if(Number.isFinite(h)&&h>0)document.documentElement.style.setProperty("--app-height",Math.round(h)+"px");if(map){map.invalidateSize({pan:false});const gl=baseLayer&&baseLayer.getMaplibreMap&&baseLayer.getMaplibreMap();if(gl&&typeof gl.resize==="function")gl.resize();if(typeof updateCadZoom==="function")updateCadZoom();}})}
 window.addEventListener("resize",refreshViewportLayout,{passive:true});
 window.addEventListener("orientationchange",()=>setTimeout(refreshViewportLayout,180),{passive:true});
 if(window.visualViewport)window.visualViewport.addEventListener("resize",refreshViewportLayout,{passive:true});
