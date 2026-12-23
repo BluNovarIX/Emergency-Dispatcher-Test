@@ -1004,7 +1004,32 @@ function assetUrl(folder,file){return ICON_URLS[folder+"/"+file]||""}
 function buildingMarkerIcon(type,label,fallbackHtml,size=40){const src=assetUrl("buildings",BUILDING_ICON_BY_TYPE[type]);return icon(src?'<div class="asset-building-marker"><img src="'+src+'" alt=""><span>'+label+'</span></div>':fallbackHtml,size,"mk")}
 function cadVehicle(k){const u=U[k],code=u.code||k.toUpperCase().slice(0,3),src=assetUrl("cad",CAD_ICON_BY_UNIT[k]);return src?'<div class="cad-wrap"><div class="cad-v '+u.s+' asset-ready" role="img" aria-label="'+u.n+'"><img src="'+src+'" alt=""><span class="cad-code">'+code+'</span></div></div>':'<div class="cad-wrap"><div class="cad-v '+u.s+'" role="img" aria-label="'+u.n+'"><span class="cad-code">'+code+'</span></div></div>'}
 function refreshAssetMarkers(){if(!map)return;for(const v of S.vh||[])if(v.mk)v.mk.setIcon(icon(cadVehicle(v.kind),34,"vm"));for(const st of S.st||[])if(st.mk)st.mk.setIcon(buildingMarkerIcon(st.type,T[st.type].k,'<div class="sk '+st.type+'">'+T[st.type].k+'</div><div class="ml"></div>',40));for(const h of S.hosp||[])if(h.mk)h.mk.setIcon(buildingMarkerIcon("hospital","A&E",'<div class="sk ems">H</div><div class="ml">A&E</div>',40));for(const p of S.prisons||[])if(p.mk)p.mk.setIcon(buildingMarkerIcon("prison","HMP",'<div class="sk">HMP</div><div class="ml">Prison</div>',40));for(const dc of S.dc||[])if(dc.mk)dc.mk.setIcon(buildingMarkerIcon("dispatch","DC",'<div class="sk">DC</div><div class="ml">Dispatch</div>',40))}
-async function loadIconAssets(){if(!window.JSZip)return;for(const [zipPath,folder] of [["assets/cad-icons.zip","cad"],["assets/building-icons.zip","buildings"]]){const res=await fetch(zipPath,{cache:"force-cache"});if(!res.ok)throw Error("Could not load "+zipPath);const zip=await JSZip.loadAsync(await res.arrayBuffer());for(const name of Object.keys(zip.files)){if(zip.files[name].dir||!name.toLowerCase().endsWith(".svg"))continue;const blob=await zip.files[name].async("blob");ICON_URLS[folder+"/"+name.split("/").pop()]=URL.createObjectURL(blob)}if(folder==="cad"&&zip.files["cad/game-unit-map.json"]){try{window.EMERGENCY_DISPATCH_UNIT_ICON_MAP=JSON.parse(await zip.files["cad/game-unit-map.json"].async("string"))}catch(e){console.warn("Unit icon map JSON could not be read",e)}}}refreshAssetMarkers()}
+async function loadIconAssets(){
+ const Zip=window.JSZip;
+ if(!Zip)throw Error("The ZIP reader did not load. Check the JSZip script connection.");
+ const packs=[["assets/cad-icons.zip","cad"],["assets/building-icons.zip","buildings"]];
+ let loaded=0;
+ for(const [zipPath,folder] of packs){
+  const res=await fetch(zipPath,{cache:"no-store"});
+  if(!res.ok)throw Error("Could not load "+zipPath+" (HTTP "+res.status+")");
+  const zip=await Zip.loadAsync(await res.arrayBuffer());
+  for(const [path,file] of Object.entries(zip.files)){
+   if(file.dir||!path.toLowerCase().endsWith(".svg"))continue;
+   const svg=await file.async("string");
+   const filename=path.split("/").pop().toLowerCase();
+   if(!svg.trim().startsWith("<svg")&&!svg.includes("<svg"))continue;
+   const blob=new Blob([svg],{type:"image/svg+xml;charset=utf-8"});
+   const key=folder+"/"+filename;
+   if(ICON_URLS[key])URL.revokeObjectURL(ICON_URLS[key]);
+   ICON_URLS[key]=URL.createObjectURL(blob);
+   loaded++;
+  }
+ }
+ if(!loaded)throw Error("The icon archives contained no usable SVG files.");
+ refreshAssetMarkers();
+ console.info("Emergency Dispatcher icons loaded:",loaded);
+ return loaded;
+}
 function updateCadZoom(){if(!map)return;const z=map.getZoom(),scale=Math.max(.25,Math.min(.68,.5+(z-13)*.055)),label=z<=10?0:Math.max(.5,Math.min(.85,.78+(z-13)*.025));map.getContainer().style.setProperty("--marker-scale",scale.toFixed(2));map.getContainer().style.setProperty("--label-scale",label.toFixed(2));map.getContainer().querySelectorAll(".mk .ml").forEach(e=>e.style.display=z<=10?"none":"")}
 const SOUND_ALERT_KEY="ed_sound_alerts";
 let soundAlerts=true,alertAudio=null;
@@ -1584,17 +1609,17 @@ coverageRings=[];if(saved){map.setView(saved.view.center,saved.view.zoom)}
 if(OFF)drawGrid();else{try{baseLayer=L.maplibreGL({style:mapStyle(themeMode),attribution:"OpenFreeMap © OpenMapTiles Data from OpenStreetMap"}).addTo(map);const gl=baseLayer.getMaplibreMap();gl.on("error",e=>{if(e?.error)console.warn("OpenFreeMap map error",e.error)})}catch(err){OFF=true;drawGrid();netWarn("off")}}
 map.on("zoomend",updateCadZoom);updateCadZoom();map.on("moveend",renderCandidateBuildings);map.on("zoomend",renderCandidateBuildings);renderCandidateBuildings();map.on("click",e=>{if(S.build==="prison"||S.build==="recovery"){placementSites=[{id:S.build+"-manual",type:S.build,lat:e.latlng.lat,lng:e.latlng.lng,name:"Selected map location",city:""}];placementIndex=0;previewBuildSite(0)}else if(S.build)toast("Use Previous and Next to compare mapped locations")});
 if(saved){
- for(const st of S.st){st.mk=L.marker([st.lat,st.lng],{icon:icon(`<div class="sk ${st.type}">${T[st.type].k}</div><div class="ml"></div>`,26,"mk")}).addTo(map).on("click",()=>openStationMenu(st.id))}
+ for(const st of S.st){st.mk=L.marker([st.lat,st.lng],{icon:buildingMarkerIcon(st.type,T[st.type].k,`<div class="sk ${st.type}">${T[st.type].k}</div><div class="ml"></div>`,40)}).addTo(map).on("click",()=>openStationMenu(st.id))}
  for(const dc of (S.dc||[]))dispatchCentreMarker(dc);
- for(const p of (S.prisons||[])){p.mk=L.marker([p.lat,p.lng],{icon:icon('<div class="sk" style="background:#555;color:#fff;border:2px solid #ddd">HMP</div><div class="ml">Prison</div>',30,"mk")}).addTo(map).on("click",()=>openPrisonMenu(p.id))}
- for(const h of S.hosp){h.mk=L.marker([h.lat,h.lng],{icon:icon('<div class="sk ems">H</div><div class="ml">A&E</div>',30,"mk")}).addTo(map).on("click",()=>openHospitalMenu(h.id))}
+ for(const p of (S.prisons||[])){p.mk=L.marker([p.lat,p.lng],{icon:buildingMarkerIcon("prison","HMP",'<div class="sk">HMP</div><div class="ml">Prison</div>',40)}).addTo(map).on("click",()=>openPrisonMenu(p.id))}
+ for(const h of S.hosp){h.mk=L.marker([h.lat,h.lng],{icon:buildingMarkerIcon("hospital","A&E",'<div class="sk ems">H</div><div class="ml">A&E</div>',40)}).addTo(map).on("click",()=>openHospitalMenu(h.id))}
  for(const v of S.vh){v.mk=L.marker([v.lat,v.lng],{icon:icon(cadVehicle(v.kind),34,"vm"),interactive:false,zIndexOffset:500}).addTo(map);v.mk.getElement().style.display="none"}
  for(const m of S.ms){m.mk=L.marker([m.lat,m.lng],{interactive:true,keyboard:true,bubblingMouseEvents:false,icon:icon(`<div class="mc">${incidentGlyph(m)}</div><div class="ml"></div>`,40,"mk")}).addTo(map).on("click",e=>{if(e&&e.originalEvent)e.originalEvent.stopPropagation();openD(m.id)});bindCallMarker(m);if(m.w)m.mk.getElement().classList.add("w")}
  drawCoverage();toast("Saved game loaded")
  }else{addS(S.service,startingSite.lat,startingSite.lng,2,startingSite,"regular");drawCoverage()}
  S.spawn=missionSpawnInterval();
  render();refreshAssetMarkers();setTimeout(()=>map.invalidateSize(),100);last=performance.now();lastAutoSave=performance.now();requestAnimationFrame(loop);setInterval(render,250);refreshResume()}
-loadIconAssets().catch(err=>console.warn("Custom icon packs unavailable; using built-in markers.",err));
+loadIconAssets().catch(err=>{console.error("Custom icon packs failed to load; built-in markers remain active.",err);const t=$("#toast");if(t){t.textContent="Custom icons could not load. Check your connection and reload.";t.classList.add("on")}});
 // Location search remains available independently of map-tile connectivity.
 </script>
 </body>
