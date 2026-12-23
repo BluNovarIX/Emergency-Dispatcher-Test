@@ -785,9 +785,9 @@ function openStationMenu(id){
 function openHospitalMenu(id){
  const h=S.hosp.find(x=>x.id===id);if(!h)return;h.patients=h.patients||[];h.reserved=h.reserved||0;
  const owned=h.facilities||["A&E department"];
- const departments=HOSPITAL_DEPARTMENTS.map(d=>{const has=owned.includes(d.name);return '<div class="row col"><b>'+d.name+'</b><span class="mute">'+d.desc+'</span>'+(has?'<span class="chip">Purchased</span>':'<button data-hdept="'+h.id+':'+d.id+'" '+(S.cr<d.cost?'disabled':'')+'>Build department · '+fm(d.cost)+'</button>')+'</div>'}).join("");
+ const departments=HOSPITAL_DEPARTMENTS.map(d=>{const has=owned.includes(d.name);return '<div class="hospital-dept"><div class="hospital-dept-info"><b>'+d.name+'</b><span class="mute">'+d.desc+'</span></div>'+(has?'<span class="chip">Purchased</span>':'<button data-hdept="'+h.id+':'+d.id+'" '+(S.cr<d.cost?'disabled':'')+'>Build · '+fm(d.cost)+'</button>')+'</div>'}).join("");
  $("#md").hidden=false;
- $("#md").innerHTML='<div class="card"><div class="mh"><b>Hospital management</b><button data-x aria-label="Close">✕</button></div><label>Hospital name</label><div class="rename-row"><input id="hospital-name" value="'+String(h.name).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")+'"><button data-save-hospital="'+h.id+'">Save</button></div><p>Level '+h.lv+' · '+HOSPITAL_CAP[h.lv]+' patient capacity · '+(h.patients||[]).length+' patients receiving care · '+(h.reserved||0)+' reserved arrivals</p><p class="mute">Existing facilities: '+owned.join(", ")+'</p><h3>Medical departments</h3><p class="mute">Choose the treatment services this hospital will provide. Each department is a separate purchase.</p>'+departments+(h.lv<3?'<button class="pri" data-hu="'+h.id+'" '+(S.cr<HOSPITAL_UP[h.lv+1]?'disabled':'')+'>Expand hospital building · '+fm(HOSPITAL_UP[h.lv+1])+'</button>':'<p>Maximum building level reached.</p>')+'</div>';
+ $("#md").innerHTML='<div class="card hospital-management"><div class="mh"><b>Hospital management</b><button data-x aria-label="Close">✕</button></div><label>Hospital name</label><div class="rename-row"><input id="hospital-name" value="'+String(h.name).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")+'"><button data-save-hospital="'+h.id+'">Save</button></div><p>Level '+h.lv+' · '+HOSPITAL_CAP[h.lv]+' patient capacity · '+(h.patients||[]).length+' patients receiving care · '+(h.reserved||0)+' reserved arrivals</p><p class="mute">Existing facilities: '+owned.join(", ")+'</p><h3>Medical departments</h3><p class="mute">Choose the treatment services this hospital will provide. Each department is a separate purchase.</p><div class="hospital-departments">'+departments+'</div><div class="hospital-upgrade-footer">'+(h.lv<3?'<button class="pri" data-hu="'+h.id+'" '+(S.cr<HOSPITAL_UP[h.lv+1]?'disabled':'')+'>Expand hospital building · '+fm(HOSPITAL_UP[h.lv+1])+'</button>':'<p>Maximum building level reached.</p>')+'</div></div>';
 }
 function openStationUpgrade(s){const next=s.lv+1;if(next>4)return;if(next===4&&!complexAllowed(s.type,s.lat,s.lng,s.id))return toast("A different service already has a complex within "+COMPLEX_EXCLUSION_KM+" km. Complex stations in this area must be the same service type.");$("#md").hidden=false;$("#md").innerHTML=`<div class="card"><div class="mh"><b>Expand ${s.name}</b><button data-x aria-label="Close">✕</button></div><p>Current size: ${SIZE_NAMES[s.lv]||"Regular"} · ${stationCapacityWithExpansions(s)} spaces.</p><p>Next size: <b>${SIZE_NAMES[next]}</b> · ${SIZE_CAP[next]} standard spaces.</p><button class="pri" data-size-upgrade="${s.id}" ${S.cr<SIZE_UP[next]?"disabled":""}>Upgrade to ${SIZE_NAMES[next]} · ${fm(SIZE_UP[next])}</button><p class="mute">Specialist parking and training facilities are purchased separately.</p><button data-open-facilities="${s.id}">View specialist expansions</button></div>`}
 function openHospitalUpgrade(h){
@@ -1013,3 +1013,24 @@ if(saved){
 </script>
 </body>
 </html>
+
+
+/* Hospital management: compact department rows with a dedicated scroll region. */
+#md .hospital-management{width:100%;min-width:0}
+#md .hospital-departments{display:flex;flex-direction:column;gap:5px;max-height:min(48dvh,430px);overflow-y:auto;overflow-x:hidden;padding:1px 3px 3px 0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#md .hospital-dept{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 7px;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-width:0}
+#md .hospital-dept-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+#md .hospital-dept-info b{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+#md .hospital-dept-info .mute{font-size:10px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#md .hospital-dept button{width:auto;max-width:116px;min-width:82px;min-height:34px;padding:5px 6px;font-size:10px;line-height:1.15;white-space:normal}
+#md .hospital-upgrade-footer{position:sticky;bottom:-8px;z-index:3;background:var(--panel);padding:6px 0 2px;border-top:1px solid var(--line)}
+#md .hospital-upgrade-footer button{width:100%}
+@media(max-width:600px){
+ #md:has(.hospital-management){width:min(320px,calc(100vw - 14px))}
+ #md .hospital-management{max-height:calc(100dvh - 52px);padding:7px;gap:5px}
+ #md .hospital-departments{max-height:min(48dvh,390px);gap:4px}
+ #md .hospital-dept{padding:5px;gap:5px}
+ #md .hospital-dept button{max-width:108px;min-width:78px;min-height:32px;font-size:10px}
+ #md .hospital-dept-info b{font-size:11px}
+ #md .hospital-dept-info .mute{font-size:9px}
+}
