@@ -590,31 +590,77 @@ body{overscroll-behavior-y:none}
 #md:not(.help-mode) .card{overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 54px)}
 #settingsMenu{overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 54px)}
 #bn .build-pop{overflow-x:hidden;overflow-y:auto;max-height:calc(var(--app-height) - 60px)}
-/* A slim left toolbar with a separate pop-out panel works better in short landscape viewports. */
-@media (max-width:900px) and (orientation:landscape) and (max-height:600px){
+/* Landscape layout: bottom toolbar, compact left-side pop-outs and fluid menu typography. */
+@media(max-width:900px) and (orientation:landscape){
   html,body{height:var(--app-height);overflow:hidden}
   header{height:38px;min-height:38px;padding:2px 6px;gap:4px}
   main{height:calc(var(--app-height) - 38px);min-height:0}
   #mw,#map{height:100%;min-height:0}
   #dock,#dock:not(.min){
-    position:fixed!important;left:5px!important;right:auto!important;top:44px!important;bottom:auto!important;
-    width:44px!important;height:auto!important;max-height:calc(var(--app-height) - 50px)!important;
-    overflow:visible!important;padding:3px!important;display:flex!important;flex-direction:column!important;
+    position:fixed!important;left:5px!important;right:5px!important;top:auto!important;
+    bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;
+    width:auto!important;height:48px!important;min-height:48px!important;max-height:48px!important;
+    overflow:visible!important;padding:3px 5px!important;display:flex!important;
+    flex-direction:row!important;align-items:center!important;gap:5px!important;
+    z-index:1000!important;
   }
-  #dock #tabs{display:flex!important;flex:0 1 auto;flex-direction:column!important;gap:4px;max-height:calc(var(--app-height) - 58px);overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y}
-  #dock #tabs button{flex:0 0 36px;width:38px;min-width:38px;height:36px;min-height:36px;padding:0}
-  #pn{position:absolute!important;left:48px!important;right:auto!important;top:0!important;bottom:auto!important;
-      width:min(275px,calc(100vw - 58px))!important;max-height:calc(var(--app-height) - 52px)!important;
-      overflow-x:hidden!important;overflow-y:auto!important;padding:7px!important}
-  #md:not(.help-mode){left:6px!important;right:auto!important;top:44px!important;bottom:auto!important;
-      width:min(290px,calc(100vw - 12px))!important;max-height:calc(var(--app-height) - 50px)!important}
-  #md:not(.help-mode) .card{max-height:calc(var(--app-height) - 50px)!important}
-  #settingsMenu{left:auto!important;right:6px!important;top:43px!important;width:min(270px,calc(100vw - 12px))!important;
-      max-height:calc(var(--app-height) - 49px)!important}
-  #bn{left:6px!important;right:auto!important;top:44px!important;bottom:auto!important;
-      width:min(270px,calc(100vw - 12px))!important;max-height:calc(var(--app-height) - 50px)!important}
-  #bn .build-pop{max-height:calc(var(--app-height) - 50px)!important}
-  #toast{max-width:48vw}
+  #dock #ph{flex:0 0 34px;width:34px;min-width:34px;height:38px;min-height:38px;padding:2px}
+  #dock #nb{display:none!important}
+  #dock #tabs{
+    display:flex!important;flex:1 1 auto!important;flex-direction:row!important;align-items:center!important;
+    gap:4px!important;width:calc(100% - 40px)!important;max-height:42px!important;
+    overflow-x:auto!important;overflow-y:hidden!important;touch-action:pan-x!important;
+    -webkit-overflow-scrolling:touch;scrollbar-width:thin;min-width:0;
+  }
+  #dock #tabs button{
+    flex:0 0 36px!important;width:36px!important;min-width:36px!important;
+    height:36px!important;min-height:36px!important;padding:2px!important;font-size:16px!important;
+  }
+  #pn{
+    position:absolute!important;left:0!important;right:auto!important;
+    top:auto!important;bottom:calc(51px + env(safe-area-inset-bottom,0px))!important;
+    width:min(232px,68vw)!important;max-width:68vw!important;
+    max-height:calc(var(--app-height) - 100px)!important;
+    overflow-x:hidden!important;overflow-y:auto!important;padding:7px!important;
+    font-size:clamp(10px,1.55vh,12px)!important;line-height:1.28!important;
+  }
+  #pn :is(h1,h2,h3,h4,.mh,.panel-title){font-size:clamp(12px,1.8vh,14px)!important;line-height:1.2!important}
+  #pn :is(p,small,label,.muted,.hint){font-size:clamp(9px,1.35vh,11px)!important;line-height:1.3!important}
+  #pn :is(button,input,select,textarea){font-size:clamp(10px,1.5vh,12px)!important;min-width:0;max-width:100%}
+  #pn :is(button, .row, .item, .card, label){overflow-wrap:anywhere;word-break:normal}
+  #pn :is(input,select,textarea){width:100%;box-sizing:border-box}
+  #md:not(.help-mode){
+    left:6px!important;right:auto!important;top:44px!important;bottom:auto!important;
+    width:min(260px,76vw)!important;max-width:76vw!important;
+    max-height:calc(var(--app-height) - 100px)!important;
+    overflow-x:hidden!important;overflow-y:auto!important;
+  }
+  #md:not(.help-mode) .card{
+    max-height:calc(var(--app-height) - 100px)!important;overflow-x:hidden!important;overflow-y:auto!important;
+    font-size:clamp(10px,1.55vh,12px)!important;line-height:1.3!important;
+  }
+  #md:not(.help-mode) :is(h1,h2,h3,h4,.mh){font-size:clamp(12px,1.8vh,14px)!important;line-height:1.2!important}
+  #md:not(.help-mode) :is(button,input,select,textarea){font-size:clamp(10px,1.5vh,12px)!important;max-width:100%;min-width:0}
+  #settingsMenu{
+    left:auto!important;right:6px!important;top:43px!important;
+    width:min(245px,72vw)!important;max-width:72vw!important;
+    max-height:calc(var(--app-height) - 100px)!important;
+    overflow-x:hidden!important;overflow-y:auto!important;
+    font-size:clamp(10px,1.5vh,12px)!important;line-height:1.3!important;
+  }
+  #settingsMenu :is(h1,h2,h3,h4){font-size:clamp(12px,1.8vh,14px)!important}
+  #settingsMenu :is(button,input,select,textarea){font-size:clamp(10px,1.5vh,12px)!important;max-width:100%;min-width:0}
+  #bn{
+    left:6px!important;right:auto!important;top:44px!important;bottom:auto!important;
+    width:min(245px,72vw)!important;max-width:72vw!important;
+    max-height:calc(var(--app-height) - 100px)!important;overflow-x:hidden!important;overflow-y:auto!important;
+  }
+  #bn .build-pop{
+    max-height:calc(var(--app-height) - 100px)!important;overflow-x:hidden!important;overflow-y:auto!important;
+    font-size:clamp(10px,1.5vh,12px)!important;line-height:1.3!important;
+  }
+  #bn .build-pop :is(button,input,select,textarea){font-size:clamp(10px,1.5vh,12px)!important;min-width:0;max-width:100%}
+  #toast{max-width:48vw;bottom:60px!important}
   #st{align-items:flex-start!important;justify-content:flex-start!important;overflow-x:hidden!important;overflow-y:auto!important;
       padding:5px 10px calc(8px + env(safe-area-inset-bottom,0px))!important}
   #st>.starter-shell{
@@ -626,6 +672,7 @@ body{overscroll-behavior-y:none}
   .starter-brand{grid-area:brand;position:sticky;top:4px}
   .starter-brand img{width:min(135px,22vw);max-height:68px}
   .starter-brand h1{font-size:16px}
+  .starter-brand p{font-size:10px;line-height:1.25}
   .starter-choice-grid{grid-area:choices;gap:5px}
   #st .starter-choice{min-height:42px;padding:5px 7px}
   #st .starter-choice strong{font-size:11px}
