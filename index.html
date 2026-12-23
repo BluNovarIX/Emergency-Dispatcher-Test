@@ -432,7 +432,8 @@ html,body{height:var(--app-height,100%);min-height:0}
 <button id="pz" class="top-control" aria-label="Pause" title="Pause or resume">⏸</button><button id="sp" class="top-control speed-control" aria-label="Game speed" title="Change game speed">1×</button><button id="settingsBtn" class="top-control settings-control" aria-label="Open settings" aria-expanded="false" title="Settings">⚙</button>
 <div id="settingsMenu" hidden role="dialog" aria-label="Game settings">
 <div class="settings-title"><b>Settings</b><button id="settingsClose" aria-label="Close settings">×</button></div>
-<div class="settings-row"><span>Save game</span><button id="saveGameBtn">Save now</button></div><div class="settings-row"><span>Exit game</span><button id="exitGameBtn">Save & return to menu</button></div>
+<div class="settings-row"><span>Save game</span><button id="saveGameBtn">Save now</button></div>
+<div class="settings-row"><label for="soundAlerts">Sound alerts</label><input id="soundAlerts" type="checkbox" checked aria-label="Enable sound alerts"></div><div class="settings-row"><span>Exit game</span><button id="exitGameBtn">Save & return to menu</button></div>
 <div class="settings-row"><label for="autoSaveInterval">Autosave interval</label><select id="autoSaveInterval" aria-label="Autosave interval"><option value="5">Every 5 seconds</option><option value="15">Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every 60 seconds</option></select></div>
 <p class="settings-note" id="saveStatus">Game saves automatically every 15 seconds on this device.</p>
 <div class="settings-row"><label for="missionFrequency">Mission spawn speed</label><select id="missionFrequency"><option value="veryquiet">Very Quiet · 4 min / 1 call</option><option value="quiet">Quiet · 2.5 min / 2 calls</option><option value="normal">Normal · 1.5 min / 4 calls</option><option value="busy">Busy · 55 sec / 6 calls</option><option value="verybusy">Very Busy · 30 sec / 8 calls</option></select></div>
@@ -710,6 +711,25 @@ const stat=m=>m.w?"Working "+Math.ceil(m.dur-m.p)+"s":asg(m)?"Units responding":
 const icon=(h,w,cls)=>L.divIcon({className:cls||"",html:h,iconSize:[w,w],iconAnchor:[w/2,w/2]});
 function cadVehicle(k){const u=U[k],code=u.code||k.toUpperCase().slice(0,3);return `<div class="cad-wrap"><div class="cad-v ${u.s}" role="img" aria-label="${u.n}"><span class="cad-code">${code}</span></div></div>`}
 function updateCadZoom(){if(!map)return;const z=map.getZoom(),scale=Math.max(.25,Math.min(.68,.5+(z-13)*.055)),label=z<=10?0:Math.max(.5,Math.min(.85,.78+(z-13)*.025));map.getContainer().style.setProperty("--marker-scale",scale.toFixed(2));map.getContainer().style.setProperty("--label-scale",label.toFixed(2));map.getContainer().querySelectorAll(".mk .ml").forEach(e=>e.style.display=z<=10?"none":"")}
+const SOUND_ALERT_KEY="ed_sound_alerts";
+let soundAlerts=true,alertAudio=null;
+try{const savedSound=localStorage.getItem(SOUND_ALERT_KEY);if(savedSound!==null)soundAlerts=savedSound!=="off"}catch(e){}
+function playAlert(kind){
+ if(!soundAlerts)return;
+ const AudioCtor=window.AudioContext||window.webkitAudioContext;if(!AudioCtor)return;
+ try{
+  if(!alertAudio)alertAudio=new AudioCtor();
+  const ctx=alertAudio;
+  const notes={
+   new:[[660,0,.13],[880,.16,.18]],
+   upgrade:[[880,0,.09],[660,.12,.09],[990,.24,.18]],
+   patient:[[740,0,.12],[740,.19,.12],[988,.38,.2]],
+   prisoner:[[440,0,.18],[554,.23,.18],[440,.46,.22]]
+  }[kind];if(!notes)return;
+  const play=()=>{const start=ctx.currentTime+.025;for(const [hz,offset,duration] of notes){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=kind==="prisoner"?"triangle":"sine";osc.frequency.setValueAtTime(hz,start+offset);gain.gain.setValueAtTime(.0001,start+offset);gain.gain.exponentialRampToValueAtTime(.12,start+offset+.018);gain.gain.exponentialRampToValueAtTime(.0001,start+offset+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start(start+offset);osc.stop(start+offset+duration+.025)}};
+  if(ctx.state==="suspended")ctx.resume().then(play).catch(()=>{});else play();
+ }catch(e){}
+}
 function toast(s){const t=$("#toast");t.textContent=s;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2800)}
 function netWarn(t){const n=$("#nb");if(n.dataset.t==="map"||n.dataset.t==="off")return;n.dataset.t=t;n.hidden=false;n.textContent={off:"The detailed map could not load. Check your connection or browser WebGL support; the game has switched to its fallback street grid.",map:"OpenFreeMap tiles could not load. Check your connection and reload the game.",route:"Road routing can’t be reached, so vehicles are driving in straight lines. Check your connection and try again."}[t]}
 async function go(v,to){
@@ -813,7 +833,7 @@ function spawn(){
  if(prisoner)m.need.van=1;
  if(hospital)hospital.reserved=(hospital.reserved||0)+1;if(custody)custody.cellsReserved=(custody.cellsReserved||0)+1;
  m.mk=L.marker([m.lat,m.lng],{interactive:true,keyboard:true,bubblingMouseEvents:false,autoPanOnFocus:false,icon:icon(`<div class="mc">${incidentGlyph(m)}</div><div class="ml"></div>`,40,"mk")}).addTo(map).on("click",e=>{if(e&&e.originalEvent)e.originalEvent.stopPropagation();openD(m.id)});bindCallMarker(m);
- S.ms.push(m);toast("🚨 New call: "+m.title);autoDispatchCall(m);return true
+ S.ms.push(m);playAlert("new");if(patient)playAlert("patient");toast("🚨 New call: "+m.title);autoDispatchCall(m);return true
 }
 const SPECIAL_EVENTS=[
  {title:"Major hazardous materials incident",desc:"A chemical incident has escalated. HART and heavy rescue support are required.",need:{eng:2,res:1,hart:1,amb:1,pat:1},reward:6200,coins:12,rep:350},
@@ -828,7 +848,7 @@ function beginSpecialEvent(ev){
  const origin=origins[Math.random()*origins.length|0],radius=stationRadius(origin),dy=(Math.random()*2-1)*radius/111.32,dx=(Math.random()*2-1)*radius/(111.32*Math.max(.2,Math.cos(origin.lat*Math.PI/180))),q=sn([origin.lat+dy,origin.lng+dx]);
  const m={id:S.id++,lat:q[0],lng:q[1],title:ev.title,desc:ev.desc,need:{...ev.need},dur:ev.reward/100*5,rw:ev.reward,ttl:900,w:false,p:0,coinReward:ev.coins,elapsed:0,escalated:false,escalationEligible:false,eventMission:true,eventRep:ev.rep};
  m.mk=L.marker([m.lat,m.lng],{interactive:true,keyboard:true,bubblingMouseEvents:false,autoPanOnFocus:false,icon:icon('<div class="mc">⚠</div><div class="ml">EVENT</div>',32,"mk")}).addTo(map).on("click",e=>{if(e&&e.originalEvent)e.originalEvent.stopPropagation();openD(m.id)});
- bindCallMarker(m);S.ms.push(m);toast("🚨 EVENT ACTIVE: "+m.title+" · enhanced reward available");autoDispatchCall(m);return true
+ bindCallMarker(m);S.ms.push(m);playAlert("new");toast("🚨 EVENT ACTIVE: "+m.title+" · enhanced reward available");autoDispatchCall(m);return true
 }
 function processSpecialEvents(dt){
  if(!map||S.done<3)return;
@@ -891,7 +911,7 @@ for(const m of S.ms.slice()){
  if(m.w){m.p+=dt;if(m.p>=m.dur)finish(m,true)}
  else if(asg(m)){
   m.elapsed=(m.elapsed||0)+dt;
-  if(!m.escalated&&m.escalationEligible){const arrivals=S.vh.filter(v=>v.mid===m.id&&v.status==="out").map(v=>eta(v,m));if(m.escalationCountdown==null&&arrivals.length&&Math.min(...arrivals)<=15)m.escalationCountdown=30;if(m.escalationCountdown!=null){m.escalationCountdown-=dt;if(m.escalationCountdown<=0){const extra=NK(m).find(k=>S.vh.some(v=>v.kind===k&&ok(v)&&!v.mid));if(extra){m.need[extra]++;toast("Incident escalating: additional "+U[extra].n.toLowerCase()+" requested at "+m.title)}m.escalated=true}}}
+  if(!m.escalated&&m.escalationEligible){const arrivals=S.vh.filter(v=>v.mid===m.id&&v.status==="out").map(v=>eta(v,m));if(m.escalationCountdown==null&&arrivals.length&&Math.min(...arrivals)<=15)m.escalationCountdown=30;if(m.escalationCountdown!=null){m.escalationCountdown-=dt;if(m.escalationCountdown<=0){const extra=NK(m).find(k=>S.vh.some(v=>v.kind===k&&ok(v)&&!v.mid));if(extra){m.need[extra]++;playAlert("upgrade");toast("Incident escalating: additional "+U[extra].n.toLowerCase()+" requested at "+m.title)}m.escalated=true}}}
   if(NK(m).every(k=>sceneN(m,k)>=m.need[k])){m.w=true;m.p=0;m.mk.getElement().classList.add("w")}
  }else{m.ttl-=dt;if(m.ttl<=0)finish(m,false)}
 }
@@ -928,7 +948,7 @@ function openStaffAssignmentMenu(staffId){const person=S.staff.find(x=>x.id===st
 function assignStationStaff(staffId,vehicleId){const person=S.staff.find(x=>x.id===staffId);if(!person)return;const v=S.vh.find(x=>x.id===vehicleId);if(vehicleId&&(!v||v.sid!==person.stationId))return toast("Allocate staff to a vehicle at their own station");if(vehicleId&&vehicleCrew(v).length>=requiredCrew(v))return toast("That vehicle already has its full crew");if(vehicleId&&VEHICLE_SKILL[v.kind]&&!(person.trained||[]).includes(VEHICLE_SKILL[v.kind])&&!vehicleCrew(v).some(p=>(p.trained||[]).includes(VEHICLE_SKILL[v.kind])))return toast("This unit requires a crew member trained in "+VEHICLE_SKILL[v.kind]);person.vehicleId=vehicleId||null;render();openStationStaffMenu(person.stationId)}
 function openPrisonMenu(id){drawCoverage();const p=S.prisons.find(x=>x.id===id);if(!p)return;p.lv=p.lv||1;p.facilities=p.facilities||[];p.capacity=PRISON_CAPACITY_BY_LEVEL[p.lv]||PRISON_CAPACITY;p.construction=p.construction||[];const next=p.lv+1,levelJob=p.construction.find(c=>c.type==="prison-level");const upgrades=PRISON_EXPANSIONS.map(x=>{const pending=p.construction.find(c=>c.key===x.name);return '<div class="purchase-option"><b>'+x.name+'</b>'+(p.facilities.includes(x.name)?'<span class="chip">Available</span>':pending?'<span class="chip">Building · '+Math.ceil(pending.remaining)+'s</span>':'<button data-prison-expansion="'+p.id+'|'+encodeURIComponent(x.name)+'" '+(!canAffordWithCoins(x.cost)?'disabled':'')+'>Build · '+fm(x.cost)+'</button>')+'</div>'}).join("");$("#md").hidden=false;$("#md").innerHTML='<div class="card"><div class="mh"><b>'+p.name+'</b><button data-x aria-label="Close">✕</button></div><p>'+(p.prisoners||[]).length+'/'+p.capacity+' prisoners · Level '+p.lv+' of 4</p>'+(levelJob?'<p class="mute">Prison expansion under construction · '+Math.ceil(levelJob.remaining)+' game seconds remaining</p>':next<=4?'<button class="pri" data-prison-upgrade="'+p.id+'" '+(!canAffordWithCoins(PRISON_UP[next])?'disabled':'')+'>Expand to level '+next+' · '+fm(PRISON_UP[next])+' · '+PRISON_CAPACITY_BY_LEVEL[next]+' places</button>':'<p class="mute">Maximum prison size reached.</p>')+'<h3>Prison expansions</h3>'+upgrades+'<p class="mute">New capacity and facilities become available when their construction countdown finishes. Construction continues while the game is running.</p></div>'}
 function completePrisonerTransfer(v){const t=v.transfer,st=S.st.find(x=>x.id===t.stationId),pr=S.prisons.find(x=>x.id===t.prisonId);if(st)st.prisoners=(st.prisoners||[]).filter(p=>p.id!==t.prisonerId);if(pr){pr.reserved=Math.max(0,(pr.reserved||0)-1);pr.prisoners=(pr.prisoners||[]).concat([{id:S.id++,remaining:300}])}v.transfer=null;v.status="back";if(st)go(v,[st.lat,st.lng]);toast(pr?"Prisoner received at "+pr.name:"Prisoner transfer completed")}
-function startPrisonerTransfer(st,p){const pr=(S.prisons||[]).find(x=>(x.prisoners||[]).length+(x.reserved||0)<x.capacity),van=S.vh.find(v=>v.kind==="van"&&v.sid===st.id&&ok(v));if(!pr||!van){p.remaining=30;return}pr.reserved=(pr.reserved||0)+1;p.transferring=true;van.transfer={stationId:st.id,prisonId:pr.id,prisonerId:p.id};van.status="out";go(van,[pr.lat,pr.lng]);toast("Prisoner transfer started · "+st.name+" to "+pr.name)}
+function startPrisonerTransfer(st,p){playAlert("prisoner");const pr=(S.prisons||[]).find(x=>(x.prisoners||[]).length+(x.reserved||0)<x.capacity),van=S.vh.find(v=>v.kind==="van"&&v.sid===st.id&&ok(v));if(!pr||!van){p.remaining=30;return}pr.reserved=(pr.reserved||0)+1;p.transferring=true;van.transfer={stationId:st.id,prisonId:pr.id,prisonerId:p.id};van.status="out";go(van,[pr.lat,pr.lng]);toast("Prisoner transfer started · "+st.name+" to "+pr.name)}
 function openStationFacilities(id){const st=S.st.find(x=>x.id===id);if(!st)return;let all=(UPGRADE_CHOICES[st.type]||{});all=[...(all[2]||[]),...(all[3]||[])];if(st.type==="fire")all.push({name:"Ladder platform bay",desc:"Dedicated aerial ladder parking."},{name:"Water tanker bay",desc:"Dedicated water carrier parking."},{name:"Ambulance parking bay",desc:"Adds one ambulance parking space at this fire station."},{name:"Hazmat response bay",desc:"Dedicated hazardous materials response equipment and training."});if(st.type==="ems")all.push({name:"HART response bay",desc:"Dedicated HART specialist equipment space."});if(st.type==="recovery")all.push({name:"Recovery workshop",desc:"Dedicated heavy recovery equipment space."},{name:"Crew training room",desc:"Training for recovery operators and specialist roadside equipment."});const html=all.map(c=>{const has=(st.facilities||[]).includes(c.name),complexOnly=COMPLEX_ONLY_FACILITIES.has(c.name),locked=complexOnly&&st.lv!==4;return '<div class="purchase-option"><b>'+c.name+(complexOnly?' · Complex only':'')+'</b>'+(has?'<span class="chip">Installed</span>':locked?'<p class="mute">Upgrade this station to Complex to unlock this extension.</p>':'<button data-uc="'+st.id+':'+encodeURIComponent(c.name)+'" '+ (st.lv<2||!canAffordWithCoins(7500)?'disabled':'')+'>Install expansion · '+fm(7500)+'</button>')+'</div>'}).join("");$("#md").hidden=false;$("#md").innerHTML='<div class="card"><div class="mh"><b>Specialist expansions · '+st.name+'</b><button data-x aria-label="Close">✕</button></div><p class="mute">Specialist expansions require at least a Regular station. HART and Hazmat bays are only available at Complex stations. Each expansion costs £7,500.</p>'+html+'</div>'}
 
 function openStationMenu(id){
@@ -1055,7 +1075,7 @@ function adminAddPatient(callId,hospitalId,departmentId){
  const m=S.ms.find(x=>x.id===Number(callId)),h=S.hosp.find(x=>x.id===Number(hospitalId)),d=HOSPITAL_DEPARTMENTS.find(x=>x.id===departmentId);
  if(!m||!h||!d)return toast("Choose an active call, hospital and patient type");
  if(m.hospitalId)return toast("This call already has a patient destination");
- h.reserved=(h.reserved||0)+1;m.patient={category:d.name,department:d.name};m.hospitalId=h.id;m.need.amb=Math.max(1,m.need.amb||0);
+ h.reserved=(h.reserved||0)+1;m.patient={category:d.name,department:d.name};m.hospitalId=h.id;m.need.amb=Math.max(1,m.need.amb||0);playAlert("patient");
  toast(d.name+" patient added to "+m.title+" · destination "+h.name);render();openAdminPanel();
 }
 function adminAddPrisoner(callId,stationId){
@@ -1126,6 +1146,7 @@ else if(d.pick!==undefined){const i=Number(d.pick);if(Number.isFinite(i)){S.sel.
 else if(d.auto!==undefined&&m){S.sel=new Set();const A=S.vh.filter(ok).sort((a,b)=>eta(a,m)-eta(b,m));for(const k of NK(m)){let n=m.need[k]-asgN(m,k);for(const v of A)if(n>0&&v.kind===k){S.sel.add(v.id);n--}}drawD()}
 else if(d.recall!==undefined&&m){m.w=false;m.mk.getElement().classList.remove("w");release(m);toast("Units recalled");closeD();render()}
 else if(d.go!==undefined&&m){let n=0;for(const v of S.vh)if(S.sel.has(v.id)&&ok(v)){v.status="out";v.mid=m.id;go(v,[m.lat,m.lng]);n++}toast("Dispatched "+n+(n>1?" units":" unit"));closeD();render()}});
+$("#soundAlerts").checked=soundAlerts;$("#soundAlerts").onchange=e=>{soundAlerts=e.target.checked;try{localStorage.setItem(SOUND_ALERT_KEY,soundAlerts?"on":"off")}catch(err){}if(soundAlerts){playAlert("new");toast("Sound alerts enabled")}else toast("Sound alerts muted")};
 $("#missionFrequency").value=S.frequency||"normal";$("#missionFrequency").onchange=e=>{S.frequency=e.target.value;S.spawn=missionSpawnInterval();saveGame(true);toast("Mission frequency updated · "+Math.round(S.spawn)+" seconds between calls")};
  $("#adminToolsBtn").onclick=()=>{closeSettings();openAdminPanel()};
  $("#tutorialBtn").onclick=()=>{$("#md").hidden=false;$("#md").innerHTML='<div class="card"><div class="mh"><b>Emergency Dispatcher · Quick tutorial</b><button data-x aria-label="Close">✕</button></div><ol><li>Choose your starting service and an active mapped station.</li><li>Use the left-side service tabs to view calls, stations, units, hospitals and prisons.</li><li>Open a call, select the nearest available units or use Auto-pick, then dispatch.</li><li>Build small or regular stations from mapped locations. Expand them to large and complex as your organisation grows.</li><li>Buy custody cells at police stations and build a prison to enable prisoner transfers.</li><li>Hire staff, allocate them to vehicles and install a Crew training room to train specialist skills.</li><li>Adjust mission frequency in Settings. Your progress autosaves on this device.</li></ol></div>'};
