@@ -1168,11 +1168,15 @@ $("#pz").onclick=()=>{S.pz=!S.pz;$("#pz").textContent=S.pz?"▶":"⏸"};
 $("#sp").onclick=()=>{S.sp=S.sp===1?2:S.sp===2?4:1;$("#sp").textContent=S.sp+"×";toast("Display speed: "+S.sp+"× · mission and construction timers remain real-time")};
 $("#ph").onclick=()=>{const m=$("#dock").classList.toggle("min");$("#ph").setAttribute("aria-expanded",String(!m));$("#ph").setAttribute("aria-label",m?"Open panel":"Minimise panel");setTimeout(()=>map&&map.invalidateSize(),180)};
 const pre=$("#pre");
+let selectedStartLocation=null,startServiceLookup=0;
 async function prepareStartingStation(lat,lng,place){
+ selectedStartLocation={lat,lng,place};
+ const lookup=++startServiceLookup;
  const type=$("#startService").value||"police";
  $("#stm").textContent="Finding active "+T[type].n.toLowerCase()+" stations near "+place+"...";
  pre.replaceChildren();
- try{await loadFacilityData()}catch(err){$("#stm").textContent="Could not load the station list. Please check your connection and try again.";return}
+ try{await loadFacilityData()}catch(err){if(lookup===startServiceLookup)$("#stm").textContent="Could not load the station list. Please check your connection and try again.";return}
+ if(lookup!==startServiceLookup)return;
  const origin={lat,lng};
  const candidates=FAC[type].map(site=>({...site,distance:kmBetween(origin,site)})).filter(site=>site.distance<=15&&!/\b(former|closed|old|historic|heritage|museum|visitor centre|tourist attraction)\b|smallest police station/i.test(site.name+" "+site.operator)).sort((a,b)=>a.distance-b.distance);
  if(!candidates.length){
@@ -1189,6 +1193,7 @@ async function prepareStartingStation(lat,lng,place){
  });
  const back=document.createElement("button");back.type="button";back.textContent="← Search another town or location";back.addEventListener("click",()=>{$("#stm").textContent="Choose your operating area.";pre.replaceChildren()});pre.appendChild(back);
 }
+$("#startService").addEventListener("change",()=>{if(!selectedStartLocation)return;const {lat,lng,place}=selectedStartLocation;prepareStartingStation(lat,lng,place)});
 function showLocationResults(items){
  pre.replaceChildren();
  if(!items.length){pre.textContent="No matching places found. Try adding the county or region.";return}
