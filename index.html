@@ -1045,7 +1045,9 @@ function drawD(){
  const statusList='<section class="dispatch-call-list"><h3>'+({new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView])+'</h3>'+(list.length?list.map(c=>'<button type="button" class="row" data-open-call="'+c.id+'"><span><b>'+c.title+'</b><small class="mute"> · #'+c.id+'</small></span><span class="mute">'+(S.vh.filter(v=>v.mid===c.id&&(v.status==="out"||v.status==="scene")).length)+' units</span></button>').join(""):'<p class="mute">No calls in this category.</p>')+'</section>';
  $("#md").hidden=false;
  $("#md").innerHTML='<div class="card"><div class="mh"><b>🚨 '+m.title+'</b><button data-x aria-label="Close">✕</button></div>'+dispatchViewTabs()+listHtmlPlaceholder(m,A,workingHtml,sn,miss);
+ const dispatchButton=$("#md [data-go]");if(dispatchButton){dispatchButton.addEventListener("pointerup",e=>{e.preventDefault();e.stopPropagation();dispatchSelected(m.id)},{passive:false});}
 }
+function dispatchSelected(callId){const call=S.ms.find(x=>x.id===Number(callId));if(!call)return closeD();let n=0;for(const v of S.vh)if(S.sel.has(v.id)&&ok(v)){v.status="out";v.mid=call.id;go(v,[call.lat,call.lng]);n++}toast("Dispatched "+n+(n===1?" unit":" units"));closeD();render();$("#md").hidden=true;}
 function listHtmlPlaceholder(m,A,workingHtml,sn,miss){
  const list=dispatchCallsForView(dispatchView);
  const listHtml='<section class="dispatch-call-list"><h3>'+({new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView])+'</h3>'+(list.length?list.map(c=>'<button type="button" class="row" data-open-call="'+c.id+'"><span><b>'+c.title+'</b><small class="mute"> · #'+c.id+'</small></span><span class="mute">'+S.vh.filter(v=>v.mid===c.id&&(v.status==="out"||v.status==="scene")).length+' units</span></button>').join(""):'<p class="mute">No calls in this category.</p>')+'</section>';
@@ -1145,7 +1147,7 @@ else if(d.dispatchView){dispatchView=d.dispatchView;S.om=null;drawDispatchWindow
 else if(d.pick!==undefined){const i=Number(d.pick);if(Number.isFinite(i)){S.sel.has(i)?S.sel.delete(i):S.sel.add(i);drawD()}}
 else if(d.auto!==undefined&&m){S.sel=new Set();const A=S.vh.filter(ok).sort((a,b)=>eta(a,m)-eta(b,m));for(const k of NK(m)){let n=m.need[k]-asgN(m,k);for(const v of A)if(n>0&&v.kind===k){S.sel.add(v.id);n--}}drawD()}
 else if(d.recall!==undefined&&m){m.w=false;m.mk.getElement().classList.remove("w");release(m);toast("Units recalled");closeD();render()}
-else if(d.go!==undefined&&m){let n=0;for(const v of S.vh)if(S.sel.has(v.id)&&ok(v)){v.status="out";v.mid=m.id;go(v,[m.lat,m.lng]);n++}toast("Dispatched "+n+(n>1?" units":" unit"));closeD();render()}});
+else if(d.go!==undefined&&m){dispatchSelected(m.id)}});
 $("#soundAlerts").checked=soundAlerts;$("#soundAlerts").onchange=e=>{soundAlerts=e.target.checked;try{localStorage.setItem(SOUND_ALERT_KEY,soundAlerts?"on":"off")}catch(err){}if(soundAlerts){playAlert("new");toast("Sound alerts enabled")}else toast("Sound alerts muted")};
 $("#missionFrequency").value=S.frequency||"normal";$("#missionFrequency").onchange=e=>{S.frequency=e.target.value;S.spawn=missionSpawnInterval();saveGame(true);toast("Mission frequency updated · "+Math.round(S.spawn)+" seconds between calls")};
  $("#adminToolsBtn").onclick=()=>{closeSettings();openAdminPanel()};
