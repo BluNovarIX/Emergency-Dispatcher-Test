@@ -579,8 +579,8 @@ const HOSPITAL_COST=5000,HOSPITAL_UP=[0,4000,8000],HOSPITAL_CAP=[0,12,30,60];
 const SIZE_CAP=[0,3,6,10,15],SIZE_NAMES=["","Small","Regular","Large","Complex"],SIZE_UP=[0,0,5000,10000,15000],CELL_COST=750,PRISON_COST=10000,PRISON_CAPACITY=20;
 const COMPLEX_EXCLUSION_KM=10,STAFF_HIRE_COST=250,TRAINED_STAFF_COST=1500,STAFF_AUTO_HIRE_INTERVAL=3600,STAFF_TRAINING_SECONDS=43200,PRISON_CAPACITY_BY_LEVEL=[0,20,40,60,100],PRISON_UP=[0,0,9000,16000,25000],PRISON_EXPANSIONS=[{name:"Healthcare wing",cost:8000,desc:"On-site healthcare and clinical assessment space."},{name:"High-security wing",cost:10000,desc:"Dedicated high-security accommodation for higher-risk prisoners."},{name:"Rehabilitation workshop",cost:6500,desc:"Workshops and rehabilitation programmes for prisoners."},{name:"Staff facilities",cost:5000,desc:"Additional staff facilities to support a larger prison."}]
 Object.values(U).forEach(u=>{u.c=Math.max(500,Math.round(u.c*.75/50)*50)});
-const SPAWN_RULES={veryquiet:{factor:1.5},quiet:{factor:1.2},normal:{factor:1},busy:{factor:.8},verybusy:{factor:.6}};
-function missionSpawnInterval(){const factor=(SPAWN_RULES[S.frequency]||SPAWN_RULES.normal).factor;return Math.max(20,Math.min(180,180*factor))}
+const SPAWN_RULES={veryquiet:{seconds:240},quiet:{seconds:150},normal:{seconds:90},busy:{seconds:55},verybusy:{seconds:30}};
+function missionSpawnInterval(){const rule=SPAWN_RULES[S.frequency]||SPAWN_RULES.normal;return rule.seconds}
 const COIN_CREDIT_RATE=100;
 function canAffordWithCoins(cost){return S.cr+Math.max(0,S.coins||0)*COIN_CREDIT_RATE>=cost}
 function payWithCoins(cost,label){cost=Math.max(0,Math.floor(cost));const shortfall=Math.max(0,cost-S.cr),coins=Math.ceil(shortfall/COIN_CREDIT_RATE);if(coins>(S.coins||0))return false;if(coins&&!confirm("You are short "+fm(shortfall)+" credits. Spend "+coins+" coin"+(coins===1?"":"s")+" to cover the shortfall? (1 coin = £"+COIN_CREDIT_RATE+")"))return false;S.coins=(S.coins||0)-coins;S.cr=Math.max(0,S.cr-cost);if(coins)toast("Spent "+coins+" coins to cover "+label+" cost");return true}
