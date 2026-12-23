@@ -1197,7 +1197,19 @@ async function prepareStartingStation(lat,lng,place){
  });
  const back=document.createElement("button");back.type="button";back.textContent="← Search another town or location";back.addEventListener("click",()=>{$("#stm").textContent="Choose your operating area.";pre.replaceChildren()});pre.appendChild(back);
 }
-$("#startService").addEventListener("change",()=>{if(!selectedStartLocation)return;const {lat,lng,place}=selectedStartLocation;prepareStartingStation(lat,lng,place)});
+function refreshStartingServiceResults(){
+ const service=$("#startService"),chosen=selectedStartLocation;
+ if(!service||!chosen)return;
+ const {lat,lng,place}=chosen;
+ // Clear the previous service's choices immediately, before loading/rendering the new list.
+ pre.replaceChildren();
+ startServiceLookup++;
+ prepareStartingStation(lat,lng,place);
+}
+$("#startService").addEventListener("change",refreshStartingServiceResults);
+$("#startService").addEventListener("input",refreshStartingServiceResults);
+// Capture the native select change as well, including mobile Safari/Chrome picker updates.
+document.addEventListener("change",e=>{if(e.target&&e.target.id==="startService")refreshStartingServiceResults()},true);
 function showLocationResults(items){
  pre.replaceChildren();
  if(!items.length){pre.textContent="No matching places found. Try adding the county or region.";return}
