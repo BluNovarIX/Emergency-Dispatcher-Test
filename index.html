@@ -94,6 +94,7 @@
 
 
 /* Opening screen actions and compact starting-location choices */
+.dispatch-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px 0 9px}.dispatch-tabs button{min-width:0;padding:7px 4px;font-size:11px;line-height:1.2}.dispatch-tabs button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}.dispatch-tabs small{display:block;font-size:10px;opacity:.75}.dispatch-call-list{border-top:1px solid var(--line);padding-top:7px;margin-top:8px}.dispatch-call-list .row{width:100%;text-align:left;display:flex;justify-content:space-between;gap:8px}.dispatch-call-list small{display:block}.start-actions #deleteSaveMenuBtn{max-width:100%;width:100%;font-size:12px}
 .start-actions{display:flex;gap:8px;justify-content:center;margin:8px 0 12px}
 .start-actions button{flex:1;max-width:190px;font-weight:800}
 #resumeInfo{margin:0;text-align:center;font-size:11px}
@@ -465,6 +466,7 @@ html,body{height:var(--app-height,100%);min-height:0}
 <p class="mute" style="margin:5px 0">Choose any result, including small towns and villages.</p><div class="pre" id="pre"></div>
 <p class="warn" id="stm"></p>
 <p id="resumeInfo" class="mute" hidden></p>
+<div class="start-actions" style="margin-top:18px"><button type="button" id="deleteSaveMenuBtn" style="border-color:#c43b3b;color:#c43b3b">Delete Save Game</button></div>
 </div></div>
 <script>
 /* @preserve
@@ -995,14 +997,33 @@ if(h!==render.h){$("#pn").innerHTML=h;render.h=h}$("#dock").classList.toggle("pa
 $("#pn").querySelectorAll("button[data-m]").forEach(b=>{const activate=e=>{e.preventDefault();e.stopPropagation();openD(Number(b.dataset.m))};b.onclick=null;b.addEventListener("pointerup",activate,{passive:false})});
 document.querySelectorAll("[data-cd]").forEach(e=>{const m=S.ms.find(x=>x.id==e.dataset.cd);if(m)e.textContent=stat(m)})}
 function bindCallMarker(m){const el=m.mk&&m.mk.getElement();if(!el||el.dataset.callBound==="1")return;el.dataset.callBound="1";el.style.pointerEvents="auto";el.style.touchAction="manipulation";el.style.cursor="pointer";el.setAttribute("role","button");el.setAttribute("tabindex","0");el.setAttribute("aria-label","Open call: "+m.title);el.addEventListener("pointerup",e=>{e.preventDefault();e.stopPropagation();openD(m.id)},{passive:false});el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();openD(m.id)}})}
-function openD(id){const call=S.ms.find(x=>x.id===Number(id));if(!call){toast("That call is no longer active. The call list has been refreshed.");render();return}S.om=call.id;S.sel=new Set();drawD();}
+let dispatchView="new";
+function dispatchCallsForView(view){
+ if(view==="responding")return S.ms.filter(m=>S.vh.some(v=>v.mid===m.id&&v.status==="out"));
+ if(view==="attendance")return S.ms.filter(m=>S.vh.some(v=>v.mid===m.id&&v.status==="scene"));
+ return S.ms.filter(m=>!S.vh.some(v=>v.mid===m.id&&(v.status==="out"||v.status==="scene")));
+}
+function dispatchViewTabs(){
+ const items=[["new","New Calls"],["responding","Responding"],["attendance","In Attendance"]];
+ return '<nav class="dispatch-tabs" aria-label="Dispatch call status">'+items.map(([id,label])=>'<button type="button" data-dispatch-view="'+id+'" class="'+(dispatchView===id?'on':'')+'">'+label+' <small>'+dispatchCallsForView(id).length+'</small></button>').join("")+'</nav>';
+}
+function openD(id){const call=S.ms.find(x=>x.id===Number(id));if(!call){toast("That call is no longer active. The call list has been refreshed.");render();return}S.om=call.id;S.sel=new Set();dispatchView="new";drawD();}
 function closeD(){S.om=null;$("#md").hidden=true;drawCoverage()}
 function drawD(){
-const m=S.ms.find(x=>x.id===S.om);if(!m)return closeD();
-const A=S.vh.filter(ok).map(v=>({v,e:eta(v,m)})).sort((a,b)=>a.e-b.e),working=callCrewSummary(m),workingHtml=working.length?working.map(({vehicle,crew})=>`<div class="row col"><b>${U[vehicle.kind].code} · ${vehicle.name} · ${vehicle.status==="scene"?"On scene":"Responding"}</b><span class="mute">${crew.length?crew.map(p=>p.name+" ("+p.role+")").join(", "):"No staff assigned"}</span></div>`).join(""):"<p class=\"mute\">No crews assigned to this call yet.</p>";
-const sn=k=>A.filter(o=>S.sel.has(o.v.id)&&o.v.kind===k).length;
-const miss=NK(m).filter(k=>A.filter(o=>o.v.kind===k).length+asgN(m,k)<m.need[k]).map(k=>specialistStaffWarning(k)|| (S.vh.some(v=>v.kind===k)?`All your ${U[k].n.toLowerCase()}s are busy. Wait for one to return or buy another.`:`This call needs a ${U[k].n.toLowerCase()}. Build or upgrade your ${T[U[k].s].n.toLowerCase()} station, then buy one in the Build tab.`));
-$("#md").hidden=false;$("#md").innerHTML=`<div class="card"><div class="mh"><b>🚨 ${m.title}</b><button data-x aria-label="Close">✕</button></div><p>${m.desc}</p>${m.patient?`<p class="mute">Patient category: <b>${m.patient.category}</b> · Required hospital facility: <b>${m.patient.department}</b>. A suitable hospital place has been reserved.</p>`:""}${m.prisoner?`<p class="mute">Prisoner transport: ${m.prisoner.description} A custody cell has been reserved.</p>`:""}<div class="cs">${NK(m).map(k=>`<span class="chip ${U[k].s}">${menuIcon(k)} ${U[k].n} ${asgN(m,k)+sn(k)}/${m.need[k]}</span>`).join("")}</div><h3>Crews assigned to this incident</h3>${workingHtml}${m.w?`<p class="mute">Incident work in progress · ${Math.ceil(Math.max(0,m.dur-m.p))} seconds remaining.</p><button data-complete-call="${m.id}">Complete call now · ${callCoinCost(m)} coins</button>`:""}${miss.map(t=>`<p class="warn">${t}</p>`).join("")}<div class="ul">${A.map(o=>`<button class="row ${o.v.type}${S.sel.has(o.v.id)?" on":""}" data-pick="${o.v.id}"><span>${menuIcon(o.v.kind)} ${o.v.name}<small class="mute"> · ${o.v.callsign||unitTypeCode(o.v.kind)}</small></span><span class="mute">${o.v.status==="idle"?"Available · at station":"Available · returning to station"}, ${Math.ceil(o.e)}s away</span></button>`).join("")||`<p class="mute">All units are busy.</p>`}</div><div class="act"><button data-auto>Auto-pick</button>${asg(m)?"<button data-recall>Recall units</button>":""}<button class="pri" data-go ${S.sel.size?"":"disabled"}>Dispatch ${S.sel.size||""}</button></div></div>`
+ const m=S.ms.find(x=>x.id===S.om);if(!m)return closeD();
+ const A=S.vh.filter(ok).map(v=>({v,e:eta(v,m)})).sort((a,b)=>a.e-b.e),working=callCrewSummary(m),workingHtml=working.length?working.map(({vehicle,crew})=>'<div class="row col"><b>'+U[vehicle.kind].code+' · '+vehicle.name+' · '+(vehicle.status==="scene"?"On scene":"Responding")+'</b><span class="mute">'+(crew.length?crew.map(p=>p.name+" ("+p.role+")").join(", "):"No staff assigned")+'</span></div>').join(""):"<p class=\"mute\">No crews assigned to this call yet.</p>";
+ const sn=k=>A.filter(o=>S.sel.has(o.v.id)&&o.v.kind===k).length;
+ const miss=NK(m).filter(k=>A.filter(o=>o.v.kind===k).length+asgN(m,k)<m.need[k]).map(k=>specialistStaffWarning(k)||(S.vh.some(v=>v.kind===k)?'All your '+U[k].n.toLowerCase()+'s are busy. Wait for one to return or buy another.':'This call needs a '+U[k].n.toLowerCase()+'. Build or upgrade your '+T[U[k].s].n.toLowerCase()+' station, then buy one in the Build tab.'));
+ const list=dispatchCallsForView(dispatchView);
+ const statusList='<section class="dispatch-call-list"><h3>'+({new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView])+'</h3>'+(list.length?list.map(c=>'<button type="button" class="row" data-open-call="'+c.id+'"><span><b>'+c.title+'</b><small class="mute"> · #'+c.id+'</small></span><span class="mute">'+(S.vh.filter(v=>v.mid===c.id&&(v.status==="out"||v.status==="scene")).length)+' units</span></button>').join(""):'<p class="mute">No calls in this category.</p>')+'</section>';
+ $("#md").hidden=false;
+ $("#md").innerHTML='<div class="card"><div class="mh"><b>🚨 Dispatch</b><button data-x aria-label="Close">✕</button></div>'+dispatchViewTabs()+list.length&&dispatchView!=="new" ? list : "" ;
+ $("#md").innerHTML='<div class="card"><div class="mh"><b>🚨 '+m.title+'</b><button data-x aria-label="Close">✕</button></div>'+dispatchViewTabs()+listHtmlPlaceholder(m,A,workingHtml,sn,miss);
+}
+function listHtmlPlaceholder(m,A,workingHtml,sn,miss){
+ const list=dispatchCallsForView(dispatchView);
+ const listHtml='<section class="dispatch-call-list"><h3>'+({new:"New calls awaiting dispatch",responding:"Calls with units responding",attendance:"Calls with units in attendance"}[dispatchView])+'</h3>'+(list.length?list.map(c=>'<button type="button" class="row" data-open-call="'+c.id+'"><span><b>'+c.title+'</b><small class="mute"> · #'+c.id+'</small></span><span class="mute">'+S.vh.filter(v=>v.mid===c.id&&(v.status==="out"||v.status==="scene")).length+' units</span></button>').join(""):'<p class="mute">No calls in this category.</p>')+'</section>';
+ return '<p>'+m.desc+'</p>'+(m.patient?'<p class="mute">Patient category: <b>'+m.patient.category+'</b> · Required hospital facility: <b>'+m.patient.department+'</b>. A suitable hospital place has been reserved.</p>':"")+(m.prisoner?'<p class="mute">Prisoner transport: '+m.prisoner.description+' A custody cell has been reserved.</p>':"")+'<div class="cs">'+NK(m).map(k=>'<span class="chip '+U[k].s+'">'+menuIcon(k)+' '+U[k].n+' '+(asgN(m,k)+sn(k))+'/'+m.need[k]+'</span>').join("")+'</div><h3>Crews assigned to this incident</h3>'+workingHtml+(m.w?'<p class="mute">Incident work in progress · '+Math.ceil(Math.max(0,m.dur-m.p))+' seconds remaining.</p><button data-complete-call="'+m.id+'">Complete call now · '+callCoinCost(m)+' coins</button>':"")+miss.map(t=>'<p class="warn">'+t+'</p>').join("")+'<div class="ul">'+A.map(o=>'<button class="row '+o.v.type+(S.sel.has(o.v.id)?" on":"")+'" data-pick="'+o.v.id+'"><span>'+menuIcon(o.v.kind)+' '+o.v.name+'<small class="mute"> · '+(o.v.callsign||unitTypeCode(o.v.kind))+'</small></span><span class="mute">'+(o.v.status==="idle"?"Available · at station":"Available · returning to station")+', '+Math.ceil(o.e)+'s away</span></button>').join("")+'</div><div class="act"><button data-auto>Auto-pick</button>'+(asg(m)?'<button data-recall>Recall units</button>':"")+'<button class="pri" data-go '+(S.sel.size?"":"disabled")+'>Dispatch '+(S.sel.size||"")+'</button></div>'+listHtml;
 }
 
 function adminMissionCatalog(){return [...SC,...MISSION_PACKS.flatMap(pack=>pack.calls)].filter((sc,i,all)=>all.findIndex(x=>x[0]===sc[0])===i)}
@@ -1094,7 +1115,7 @@ else if(d.v){const[i,k]=d.v.split(":"),st=S.st.find(x=>x.id==i);if(st&&k==="van"
 else if(d.u){const s=S.st.find(x=>x.id==d.u);if(s&&s.lv<4&&S.cr>=SIZE_UP[s.lv+1])openStationUpgrade(s)}
 else if(d.uc){const [id,encoded]=d.uc.split(":"),st=S.st.find(x=>x.id==id),name=decodeURIComponent(encoded);if(st&&COMPLEX_ONLY_FACILITIES.has(name)&&st.lv!==4)return toast("Upgrade this station to Complex before installing "+name);if(st&&st.lv>=2&&!(st.facilities||[]).includes(name)&&canAffordWithCoins(7500)){if(!payWithCoins(7500,"station specialist expansion"))return toast("Not enough credits or coins");st.facilities.push(name);toast(st.name+" installed "+name);closeD();render();openStationMenu(st.id)}}
 else if(d.completeCall!==undefined&&m){const cost=callCoinCost(m);if((S.coins||0)<cost)return toast("You need "+cost+" coins to complete this call early");if(!confirm("Spend "+cost+" coins to complete "+m.title+" immediately?"))return;S.coins-=cost;finish(m,true);render()}
-else if(d.x!==undefined)closeD();
+else if(d.dispatchView){dispatchView=d.dispatchView;S.om=null;drawDispatchWindow()}else if(d.openCall!==undefined)openD(+d.openCall);else if(d.x!==undefined)closeD();
 else if(d.pick!==undefined){const i=Number(d.pick);if(Number.isFinite(i)){S.sel.has(i)?S.sel.delete(i):S.sel.add(i);drawD()}}
 else if(d.auto!==undefined&&m){S.sel=new Set();const A=S.vh.filter(ok).sort((a,b)=>eta(a,m)-eta(b,m));for(const k of NK(m)){let n=m.need[k]-asgN(m,k);for(const v of A)if(n>0&&v.kind===k){S.sel.add(v.id);n--}}drawD()}
 else if(d.recall!==undefined&&m){m.w=false;m.mk.getElement().classList.remove("w");release(m);toast("Units recalled");closeD();render()}
@@ -1109,7 +1130,8 @@ $("#settingsClose").onclick=closeSettings;
 document.addEventListener("change",e=>{if(e.target.id==="adminService"){openAdminPanel();return}const type=e.target.dataset.mapFilter;if(type){candidateVisible[type]=e.target.checked;renderCandidateBuildings()}});
 $("#saveGameBtn").onclick=()=>saveGame(false);
 $("#exitGameBtn").onclick=()=>{if(!confirm("Save your progress and return to the opening menu? You can close this browser tab yourself if you want to leave the game completely."))return;S.pz=true;$("#pz").textContent="▶";const saved=saveGame(true);if(!saved){S.pz=false;$("#pz").textContent="⏸";return alert("Your game could not be saved. Please use Save now and check your device storage before exiting.");}location.reload();};
-$("#eraseSaveBtn").onclick=()=>{if(!confirm("WARNING: This will permanently erase your saved Emergency Dispatch game from this device. This cannot be undone. Continue?"))return;if(!confirm("FINAL CHECK: Are you absolutely sure you want to delete ALL saved game data and start again from scratch?"))return;suppressSaveOnExit=true;try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(AUTO_SAVE_KEY)}catch(err){}toast("Saved game data erased. Restarting...");setTimeout(()=>window.location.reload(),150)};
+function deleteSavedGame(){if(!readSave())return alert("There is no saved game on this device to delete.");if(!confirm("WARNING: This will permanently delete your saved Emergency Dispatch game from this device. This cannot be undone. Continue?"))return;if(!confirm("FINAL CHECK: Are you absolutely sure you want to delete this saved game?"))return;suppressSaveOnExit=true;try{localStorage.removeItem(SAVE_KEY)}catch(err){return alert("The saved game could not be deleted. Check your browser storage permissions.");}refreshResume();alert("Saved game deleted. You can start a new game.");}
+$("#eraseSaveBtn").onclick=deleteSavedGame;
 $("#autoSaveInterval").value=String(autoSaveSeconds);$("#autoSaveInterval").onchange=e=>{const n=Number(e.target.value);if(![5,15,30,60].includes(n))return;autoSaveSeconds=n;try{localStorage.setItem(AUTO_SAVE_KEY,String(n))}catch(err){}$("#saveStatus").textContent="Game saves automatically every "+n+" seconds on this device.";lastAutoSave=performance.now()};
 document.addEventListener("click",e=>{if(!e.target.closest("#settingsMenu")&&!e.target.closest("#settingsBtn"))closeSettings()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings()});
@@ -1154,6 +1176,7 @@ function showLocationResults(items){
 pre.innerHTML=CITIES.map(c=>`<button type="button" data-c="${c[1]},${c[2]}">${c[0]}</button>`).join("");
 refreshResume();
 $("#loadGameBtn").onclick=()=>{const data=readSave();if(data)begin(data.state.c[0],data.state.c[1],data);else refreshResume()};
+$("#deleteSaveMenuBtn").onclick=deleteSavedGame;
 $("#newGameBtn").onclick=()=>{$("#startIntro").textContent="Choose your starting service and location to begin a new game.";$("#startService").focus();$("#startService").scrollIntoView({behavior:"smooth",block:"center"})};
 window.addEventListener("pagehide",()=>saveGame(true));document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveGame(true)});
 $("#sf").onsubmit=async e=>{
