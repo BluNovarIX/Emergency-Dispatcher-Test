@@ -1003,7 +1003,7 @@ const ICON_URLS=Object.create(null);
 function assetUrl(folder,file){return file?"assets/"+folder+"/"+file:""}
 function buildingMarkerIcon(type,label,fallbackHtml,size=40){const src=assetUrl("buildings",BUILDING_ICON_BY_TYPE[type]);return icon(src?'<div class="asset-building-marker"><img src="'+src+'" alt=""><span>'+label+'</span></div>':fallbackHtml,size,"mk")}
 function cadVehicle(k,status="idle"){const u=U[k],code=u.code||k.toUpperCase().slice(0,3),src=assetUrl("cad",CAD_ICON_BY_UNIT[k]),responding=status==="out"||status==="scene",flash=responding?" responding":"";return src?'<div class="cad-wrap"><div class="cad-v '+u.s+flash+' asset-ready" role="img" aria-label="'+u.n+'"><img src="'+src+'" alt=""><span class="cad-code">'+code+'</span></div></div>':'<div class="cad-wrap"><div class="cad-v '+u.s+flash+'" role="img" aria-label="'+u.n+'"><span class="cad-code">'+code+'</span></div></div>'}
-function refreshAssetMarkers(){if(!map)return;for(const v of S.vh||[])if(v.mk)v.mk.setIcon(icon(cadVehicle(v.kind,v.status),34,"vm"));for(const st of S.st||[])if(st.mk)st.mk.setIcon(buildingMarkerIcon(st.type,T[st.type].k,'<div class="sk '+st.type+'">'+T[st.type].k+'</div><div class="ml"></div>',40));for(const h of S.hosp||[])if(h.mk)h.mk.setIcon(buildingMarkerIcon("hospital","A&E",'<div class="sk ems">H</div><div class="ml">A&E</div>',40));for(const p of S.prisons||[])if(p.mk)p.mk.setIcon(buildingMarkerIcon("prison","HMP",'<div class="sk">HMP</div><div class="ml">Prison</div>',40));for(const dc of S.dc||[])if(dc.mk)dc.mk.setIcon(buildingMarkerIcon("dispatch","DC",'<div class="sk">DC</div><div class="ml">Dispatch</div>',40))}
+function refreshAssetMarkers(){if(!map)return;for(const v of S.vh||[])if(v.mk){v.mk.setIcon(icon(cadVehicle(v.kind,v.status),34,"vm"));v._iconStatus=v.status;}for(const st of S.st||[])if(st.mk)st.mk.setIcon(buildingMarkerIcon(st.type,T[st.type].k,'<div class="sk '+st.type+'">'+T[st.type].k+'</div><div class="ml"></div>',40));for(const h of S.hosp||[])if(h.mk)h.mk.setIcon(buildingMarkerIcon("hospital","A&E",'<div class="sk ems">H</div><div class="ml">A&E</div>',40));for(const p of S.prisons||[])if(p.mk)p.mk.setIcon(buildingMarkerIcon("prison","HMP",'<div class="sk">HMP</div><div class="ml">Prison</div>',40));for(const dc of S.dc||[])if(dc.mk)dc.mk.setIcon(buildingMarkerIcon("dispatch","DC",'<div class="sk">DC</div><div class="ml">Dispatch</div>',40))}
 function loadIconAssets(){refreshAssetMarkers()}
 function updateCadZoom(){if(!map)return;const z=map.getZoom(),scale=Math.max(.25,Math.min(.68,.5+(z-13)*.055)),label=z<=10?0:Math.max(.5,Math.min(.85,.78+(z-13)*.025));map.getContainer().style.setProperty("--marker-scale",scale.toFixed(2));map.getContainer().style.setProperty("--label-scale",label.toFixed(2));map.getContainer().querySelectorAll(".mk .ml").forEach(e=>e.style.display=z<=10?"none":"")}
 const SOUND_ALERT_KEY="ed_sound_alerts";
@@ -1288,6 +1288,7 @@ function openHospitalUpgrade(h){
  $("#md").innerHTML=`<div class="card"><div class="mh"><b>Expand ${h.name} · Level ${next}</b><button data-x aria-label="Close">✕</button></div><p>Choose the new hospital facility. Cost: <b>${fm(HOSPITAL_UP[h.lv])}</b>.</p>${choices.map((c,i)=>`<div class="purchase-option"><b>${c.name}</b><button data-huc="${h.id}:${i}">Purchase facility · ${fm(HOSPITAL_UP[h.lv])}</button></div>`).join("")}</div>`;
 }
 function render(){
+for(const v of S.vh){if(v.mk&&v._iconStatus!==v.status){v.mk.setIcon(icon(cadVehicle(v.kind,v.status),34,"vm"));v._iconStatus=v.status;}}
 $("#cr").textContent=fm(S.cr);$("#coins").textContent="🪙 "+(S.coins||0);$("#score").textContent="REP "+S.score;$("#cc").textContent=S.ms.length+(S.ms.length===1?" call":" calls");$("#dn").textContent="✔ "+S.done+(S.fail?"  ✖ "+S.fail:"");
 $("#av").innerHTML="Units ready "+S.vh.filter(ok).length+"/"+S.vh.length;
 for(const s of S.st){const vs=S.vh.filter(v=>v.sid===s.id);s.mk.getElement().querySelector(".ml").textContent="L"+s.lv+" "+vs.filter(v=>v.status==="idle").length+"/"+vs.length}
@@ -1392,15 +1393,6 @@ function adminAddPrisoner(callId,stationId){
  st.cellsReserved=(st.cellsReserved||0)+1;m.prisoner={count:1,description:"Admin test prisoner"};m.custodyId=st.id;m.need.pat=Math.max(1,m.need.pat||0);m.need.van=Math.max(1,m.need.van||0);
  toast("Test prisoner added to "+m.title+" · custody at "+st.name);render();openAdminPanel();
 }
-
-document.querySelector("#tabs").addEventListener("click",e=>{
- const button=e.target.closest("button[data-t]");if(!button)return;
- e.preventDefault();e.stopPropagation();
- const nextTab=S.tab===button.dataset.t?null:button.dataset.t;
- clearPlacement();renderCandidateBuildings();S.tab=nextTab;S.unitFilter="all";render.h=null;
- document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===button&&!!nextTab));
- $("#dock").classList.toggle("panel-closed",!nextTab);render();
-});
 
 document.addEventListener("click",e=>{
 if(e.target.id==="md")return closeD();
