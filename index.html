@@ -1206,7 +1206,6 @@ function refreshStartingServiceResults(){
  startServiceLookup++;
  prepareStartingStation(lat,lng,place);
 }
-$("#startService").addEventListener("change",refreshStartingServiceResults);
 $("#startService").addEventListener("input",refreshStartingServiceResults);
 // Capture the native select change as well, including mobile Safari/Chrome picker updates.
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="startService")refreshStartingServiceResults()},true);
